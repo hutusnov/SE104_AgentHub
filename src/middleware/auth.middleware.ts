@@ -1,3 +1,4 @@
+import prisma from '../config/prisma.js';
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { ENV } from '../config/env.js';
@@ -9,6 +10,8 @@ export interface AuthUser {
   email: string;
   role: string;
   fullName: string;
+  updatedAt?: Date;
+  version?: number;
   dealerId?: string | null;
 }
 
@@ -30,6 +33,21 @@ export const authenticate = (req: Request, res: Response, next: NextFunction) =>
   const token = authHeader.split(' ')[1];
   try {
     const decoded = jwt.verify(token, ENV.JWT_SECRET) as AuthUser;
+    if (decoded.role === 'DEALER') {
+      if (!decoded.dealerId) return next(new ForbiddenError());
+      void prisma.user.findUnique({
+        where: { id: decoded.id },
+        select: { role: true, dealerId: true, updatedAt: true, dealer: { select: { status: true } } },
+      }).then(user => {
+        if (!user || user.role !== 'DEALER' || user.dealerId !== decoded.dealerId ||
+            user.dealer?.status !== 'ACTIVE' || user.updatedAt.getTime() !== decoded.version) {
+          return next(new UnauthorizedError('Phiên đại lý không còn hiệu lực'));
+        }
+        req.user = decoded;
+        next();
+      }).catch(next);
+      return;
+    }
     req.user = decoded;
     next();
   } catch (err) {
@@ -63,6 +81,7 @@ export const generateToken = (user: AuthUser): string => {
       role: user.role,
       fullName: user.fullName,
       dealerId: user.dealerId,
+      version: user.role === 'DEALER' ? user.updatedAt?.getTime() : undefined,
     },
     ENV.JWT_SECRET,
     { expiresIn: '7d' }

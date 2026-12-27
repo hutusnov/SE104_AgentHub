@@ -11,10 +11,10 @@ describe('Finance dealer access boundaries', () => {
   let token: string;
   const unlinked = generateToken({ id: 'unlinked', email: 'unlinked@example.com', fullName: 'Unlinked', role: 'DEALER' });
   beforeAll(async () => {
-    const dealers = await prisma.dealer.findMany({ take: 2 });
-    ownId = dealers[0].id;
-    otherId = dealers[1].id;
-    token = generateToken({ id: 'dealer', email: 'dealer@example.com', fullName: 'Dealer', role: 'DEALER', dealerId: ownId });
+    const account = await prisma.user.findUniqueOrThrow({ where: { email: 'dealer1@agenthub.vn' } });
+    ownId = account.dealerId!;
+    otherId = (await prisma.dealer.findFirstOrThrow({ where: { id: { not: ownId } } })).id;
+    token = generateToken(account);
   });
   it('denies anonymous and dealer overview while allowing finance staff', async () => {
     expect((await request(app).get('/api/v1/dealers/overview')).status).toBe(401);
