@@ -1,3 +1,7 @@
+import bcrypt from 'bcryptjs';
+import { z } from 'zod';
+import { Prisma } from '@prisma/client';
+import { AppError, NotFoundError } from '../../../middleware/error.middleware.js';
 import { Router, type RequestHandler } from 'express';
 import { referenceRoutes } from './reference.routes.js';
 import prisma from '../../../config/prisma.js';
@@ -40,3 +44,58 @@ districtRoutes.get('/', authenticate, read, asyncRoute(async (_req, res) => {
   res.json({ success: true, data: await prisma.district.findMany({ where: { isActive: true }, orderBy: { code: 'asc' } }) });
 }));
 export const dealerTierRoutes = referenceRoutes();
+
+const password = z.string().min(8).refine(value => value.trim().length >= 8 && Buffer.byteLength(value) <= 72);
+const accountFields = { id: true, email: true } as const;
+const adminOnly = requireRoles('ADMIN');
+
+dealerRoutes.get('/:id/account', adminOnly, asyncRoute(async (req, res) => {
+  const dealer = await prisma.dealer.findUnique({
+    where: { id: req.params.id },
+    select: { users: { where: { role: 'DEALER' }, select: accountFields } },
+  });
+  if (!dealer) throw new NotFoundError('Dealer');
+  res.json({ success: true, data: dealer.users });
+}));
+
+const createAccount = z.object({ email: z.string().trim().email().max(254).toLowerCase(), password }).strict();
+const resetAccount = z.object({ userId: z.string().min(1), password }).strict();
+
+function saveAccount(reset: boolean): RequestHandler {
+  return asyncRoute(async (req, res) => {
+    const input = (reset ? resetAccount : createAccount).parse(req.body);
+    const dealerId = req.params.id;
+    const passwordHash = await bcrypt.hash(input.password, 10);
+    try {
+      const result = await prisma.$transaction(async tx => {
+        // Serialize issuance with other requests and dealer status changes.
+        await tx.$queryRaw`SELECT "id" FROM "Dealer" WHERE "id" = ${dealerId} FOR UPDATE`;
+        const dealer = await tx.dealer.findUnique({ where: { id: dealerId } });
+        if (!dealer) throw new NotFoundError('Dealer');
+        if (dealer.status !== 'ACTIVE') throw new AppError('Đại lý không hoạt động', 409, 'DEALER_INACTIVE');
+        const where = { dealerId, role: 'DEALER' };
+        if ('userId' in input) {
+          const user = await tx.user.findFirst({ where: { ...where, id: input.userId } });
+          if (!user) throw new NotFoundError('User');
+          return tx.user.update({ where: { id: user.id, ...where }, data: { passwordHash }, select: accountFields });
+        }
+        if (await tx.user.findFirst({ where })) {
+          throw new AppError('Đại lý đã có tài khoản', 409, 'DEALER_ACCOUNT_EXISTS');
+        }
+        if (await tx.user.findFirst({ where: { email: { equals: input.email, mode: 'insensitive' } } })) {
+          throw new AppError('Email đã được sử dụng', 409, 'EMAIL_IN_USE');
+        }
+        return tx.user.create({ data: { ...where, fullName: dealer.name, email: input.email, passwordHash }, select: accountFields });
+      });
+      res.status(reset ? 200 : 201).json({ success: true, data: result });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new AppError('Email đã được sử dụng', 409, 'EMAIL_IN_USE');
+      }
+      throw error;
+    }
+  });
+}
+
+dealerRoutes.post('/:id/account', adminOnly, saveAccount(false));
+dealerRoutes.patch('/:id/account/password', adminOnly, saveAccount(true));

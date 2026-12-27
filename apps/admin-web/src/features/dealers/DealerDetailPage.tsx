@@ -1,3 +1,4 @@
+import { DealerAccount } from './DealerAccount';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Banknote, FileUp, Mail, MapPin, Pencil, Phone } from 'lucide-react';
@@ -74,6 +75,7 @@ export default function DealerDetailPage() {
           )}
         </div>
         <div className="flex flex-wrap gap-2">
+          {user?.role === 'ADMIN' && d && <DealerAccount key={id} dealer={d} />}
           {can(user?.role, 'dealers.write') && (
             <Button variant="secondary" icon={<Pencil className="size-4" />} onClick={() => setEditing(true)} disabled={!d}>
               Sửa hồ sơ

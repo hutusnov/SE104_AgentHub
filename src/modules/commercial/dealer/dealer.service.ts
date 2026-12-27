@@ -124,6 +124,10 @@ export class DealerService {
       const data = { ...input };
       if (data.districtId === existing.districtId) delete data.districtId;
       if (data.tierId === existing.tierId) delete data.tierId;
+      if (data.status && data.status !== 'ACTIVE' && data.status !== existing.status) {
+        // Old sessions must stay invalid after the dealer is reactivated.
+        await tx.user.updateMany({ where: { dealerId: id, role: 'DEALER' }, data: { updatedAt: new Date() } });
+      }
       return tx.dealer.update({
         where: { id },
         data: {

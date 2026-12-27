@@ -17,7 +17,7 @@ export class AuthService {
     }
 
     const isMatch = await bcrypt.compare(password, user.passwordHash);
-    if (!isMatch) {
+    if (!isMatch || (user.role === 'DEALER' && user.dealer?.status !== 'ACTIVE')) {
       throw new UnauthorizedError('Email hoặc mật khẩu không chính xác');
     }
 
@@ -29,7 +29,7 @@ export class AuthService {
       dealerId: user.dealerId,
     };
 
-    const token = generateToken(authUser);
+    const token = generateToken({ ...authUser, updatedAt: user.updatedAt });
 
     return {
       token,

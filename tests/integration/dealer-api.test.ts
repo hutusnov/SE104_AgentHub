@@ -114,10 +114,12 @@ describe('P3 BM1/BM4 dealer API with migrated PostgreSQL', () => {
   it('requires JWT, rejects role spoofing, and scopes dealers to their own records', async () => {
     expect((await request(app).get('/api/v1/dealers')).status).toBe(401);
     expect((await request(app).get('/api/v1/dealers').set('x-user-id', actorId).set('x-user-role', 'ADMIN')).status).toBe(401);
-    const own = generateToken({ id: actorId, email: 'own@example.com', fullName: 'Own', role: 'DEALER', dealerId });
+    const account = await prisma.user.findUniqueOrThrow({ where: { email: 'dealer1@agenthub.vn' } });
+    const own = generateToken(account);
+    const ownId = account.dealerId!;
     const list = await request(app).get('/api/v1/dealers').set('Authorization', `Bearer ${own}`);
-    expect(list.body.data.map((item: { id: string }) => item.id)).toEqual([dealerId]);
-    expect((await request(app).get(`/api/v1/dealers/${dealerId}`).set('Authorization', `Bearer ${own}`)).status).toBe(200);
+    expect(list.body.data.map((item: { id: string }) => item.id)).toEqual([ownId]);
+    expect((await request(app).get(`/api/v1/dealers/${ownId}`).set('Authorization', `Bearer ${own}`)).status).toBe(200);
     expect((await request(app).get('/api/v1/dealers/other').set('Authorization', `Bearer ${own}`)).status).toBe(403);
     expect((await request(app).post('/api/v1/dealers').set('Authorization', `Bearer ${own}`).send(input('P3-FORBID'))).status).toBe(403);
     const unlinked = generateToken({ id: actorId, email: 'none@example.com', fullName: 'None', role: 'DEALER' });
