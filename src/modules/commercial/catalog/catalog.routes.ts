@@ -1,3 +1,4 @@
+import { checkName } from '../../duplicate-check.js';
 import { Router, type RequestHandler } from 'express';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
@@ -45,6 +46,9 @@ function route(handler: RequestHandler): RequestHandler {
         return next(new AppError('Danh mục đang được sử dụng', 409, 'CATALOG_REFERENCE_CONFLICT'));
       }
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        if (error.code === 'P2002' && String(error.meta?.target).includes('productId')) {
+          return next(new AppError('Mặt hàng đã có SKU cho đơn vị tính này.', 409, 'SKU_DUPLICATE'));
+        }
         if (error.code === 'P2002') return next(new AppError('Mã hoặc tên đã tồn tại', 409, 'CATALOG_DUPLICATE'));
         if (error.code === 'P2003') return next(new AppError('Danh mục liên kết không hợp lệ hoặc đang được sử dụng', 409, 'CATALOG_REFERENCE_CONFLICT'));
         if (error.code === 'P2025') return next(new NotFoundError('Catalog record'));
@@ -62,6 +66,7 @@ type Filters = Record<string, string | undefined>;
 function catalogRoutes<T extends z.ZodRawShape, W extends object>(options: {
   schema: z.ZodObject<T>;
   filters?: string[];
+  warning?: 'product' | 'promotion';
   sortableName?: boolean;
   where: (search: string | undefined, filters: Filters) => W;
   scope?: Scope;
@@ -92,11 +97,14 @@ function catalogRoutes<T extends z.ZodRawShape, W extends object>(options: {
     res.json({ success: true, data });
   }));
   router.post('/', write, route(async (req, res) => {
-    res.status(201).json({ success: true, data: await options.create(options.schema.strict().parse(req.body)) });
+    const body = options.schema.strict().parse(req.body);
+    if (options.warning) await checkName(req, options.warning, body);
+    res.status(201).json({ success: true, data: await options.create(body) });
   }));
   router.patch('/:id', write, route(async (req, res) => {
     const body = options.schema.partial().strict()
       .refine((value) => Object.keys(value).length > 0, 'Provide at least one field').parse(req.body);
+    if (options.warning) await checkName(req, options.warning, body, id.parse(req.params.id));
     res.json({ success: true, data: await options.update(id.parse(req.params.id), body) });
   }));
   router.delete('/:id', write, route(async (req, res) => {
@@ -123,6 +131,7 @@ export const categoryRoutes = catalogRoutes({
   remove: (id) => prisma.category.delete({ where: { id } }),
 });
 export const productRoutes = catalogRoutes({
+  warning: 'product',
   schema: named.extend({ categoryId: id, isActive: z.boolean().optional() }),
   where: byCodeOrName,
   filters: ['categoryId'],
@@ -167,6 +176,7 @@ export const skuRoutes = catalogRoutes({
 });
 
 export const promotionRoutes = catalogRoutes({
+  warning: 'promotion',
   schema: named.extend({
     skuId: id,
     minimumQuantity: money,

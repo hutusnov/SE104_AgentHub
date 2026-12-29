@@ -1,3 +1,4 @@
+import { fetchWithWarning } from '../../../../shared/duplicate-warning';
 import { ApiError } from './errors';
 import { handleMock } from '@/mocks/mock-server';
 import type { ApiResponse, Pagination } from './types';
@@ -44,7 +45,7 @@ async function request<T>(method: string, path: string, opts: { params?: Params;
   } else {
     let response: Response;
     try {
-      response = await fetch(`${BASE_URL}${path}${qs ? `?${qs}` : ''}`, {
+      response = await fetchWithWarning(`${BASE_URL}${path}${qs ? `?${qs}` : ''}`, {
         method,
         headers: {
           'Content-Type': 'application/json',

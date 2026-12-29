@@ -1,3 +1,4 @@
+import { checkDealer } from '../../duplicate-check.js';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
@@ -25,7 +26,9 @@ dealerRoutes.get('/', read, asyncRoute(async (req, res) => {
   res.json({ success: true, data: result.items, pagination: result.pagination });
 }));
 dealerRoutes.post('/', edit, asyncRoute(async (req, res) => {
-  const result = await DealerService.create(createDealerSchema.parse(req.body), req.user!);
+  const input = createDealerSchema.parse(req.body);
+  await checkDealer(req, input);
+  const result = await DealerService.create(input, req.user!);
   res.status(201).json({ success: true, data: result });
 }));
 dealerRoutes.get('/:id', read, asyncRoute(async (req, res) => {
@@ -35,7 +38,9 @@ dealerRoutes.get('/:id', read, asyncRoute(async (req, res) => {
 }));
 dealerRoutes.patch('/:id', edit, asyncRoute(async (req, res) => {
   const { id } = dealerIdSchema.parse(req.params);
-  const result = await DealerService.update(id, updateDealerSchema.parse(req.body), req.user!);
+  const input = updateDealerSchema.parse(req.body);
+  await checkDealer(req, input, id);
+  const result = await DealerService.update(id, input, req.user!);
   res.json({ success: true, data: result });
 }));
 

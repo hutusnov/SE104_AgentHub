@@ -150,6 +150,13 @@ export class FulfillmentService {
 
   static async receiveStock(input: ReceiptInput, userId: string) {
     const receipt = await prisma.$transaction(async (tx) => {
+      if (input.requestId) {
+        const requestId = input.requestId.toLowerCase();
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${requestId}, 2))`;
+        if (await tx.purchaseReceipt.findUnique({ where: { requestId } })) {
+          throw new AppError('Phiếu nhập này đã được ghi nhận. Hãy kiểm tra danh sách phiếu.', 409, 'DUPLICATE_RECEIPT');
+        }
+      }
       const warehouse = await tx.warehouse.findFirst({ where: { id: input.warehouseId, isActive: true } });
       if (!warehouse) throw new NotFoundError('Kho hàng', input.warehouseId);
       const lines = [];
@@ -157,6 +164,10 @@ export class FulfillmentService {
       const config = await readQD3ExportPriceConfig(tx);
       const ratio = config.exportPriceRatio ?? 1.02;
       if (!Number.isFinite(ratio) || ratio <= 0) throw new ValidationError('Cấu hình tỷ lệ giá xuất QĐ3 không hợp lệ');
+      // Lock the same SKU rows as price revisions, in a fixed order across warehouses.
+      for (const skuId of input.lines.map(line => line.skuId).sort()) {
+        await tx.$queryRaw`SELECT "id" FROM "Sku" WHERE "id" = ${skuId} FOR UPDATE`;
+      }
       for (const line of input.lines) {
         const sku = await tx.sku.findFirst({
           where: { id: line.skuId, product: { isActive: true }, unitOfMeasure: { isActive: true } },
@@ -179,6 +190,7 @@ export class FulfillmentService {
           lastUpdateAction: 'RECEIVE_STOCK',
           lastUpdateDetails: JSON.stringify({ warehouseId: input.warehouseId }),
           lastUpdatedAt: new Date(),
+          requestId: input.requestId,
           receiptNumber: code('PN'),
           warehouseId: input.warehouseId,
           receivedAt: input.receivedAt ? new Date(input.receivedAt) : new Date(),
@@ -200,8 +212,9 @@ export class FulfillmentService {
           data: { warehouseId: input.warehouseId, skuId: line.skuId, type: 'RECEIPT', quantity: line.quantity, referenceType: 'PURCHASE_RECEIPT', referenceId: result.id, notes: input.notes },
         });
       }
-      const effectiveFrom = new Date();
       for (const [skuId, pricing] of pricingBySku) {
+        const latest = await tx.pricing.findFirst({ where: { skuId }, orderBy: { effectiveFrom: 'desc' } });
+        const effectiveFrom = new Date(Math.max(Date.now(), (latest?.effectiveFrom.getTime() ?? 0) + 1));
         await tx.pricing.updateMany({
           where: { skuId, effectiveFrom: { lte: effectiveFrom }, effectiveTo: null },
           data: { effectiveTo: effectiveFrom },
@@ -440,41 +453,40 @@ export class FulfillmentService {
   }
 
   static async deliverShipment(id: string, userId: string) {
-    const shipment = await prisma.$transaction(async (tx) => {
+    const { OrderIntegrationService } = await import('../integration/order-integration.service.js');
+    return prisma.$transaction(async (tx) => {
       const shipmentRef = await tx.shipment.findUnique({ where: { id }, select: { salesOrderId: true } });
       if (!shipmentRef) throw new NotFoundError('Phiếu giao hàng', id);
       await tx.$queryRaw`SELECT "id" FROM "SalesOrder" WHERE "id" = ${shipmentRef.salesOrderId} FOR UPDATE`;
       await tx.$queryRaw`SELECT "id" FROM "Shipment" WHERE "id" = ${id} FOR UPDATE`;
       const current = await tx.shipment.findUnique({ where: { id } });
       if (!current) throw new NotFoundError('Phiếu giao hàng', id);
-      if (current.status === 'DELIVERED') return current;
-      if (current.status !== 'SHIPPED') throw new ValidationError(`Không thể xác nhận giao ở trạng thái ${current.status}`);
-      const updated = await tx.shipment.update({
+      if (current.status !== 'SHIPPED' && current.status !== 'DELIVERED') {
+        throw new ValidationError(`Không thể xác nhận giao ở trạng thái ${current.status}`);
+      }
+      const shipment = current.status === 'DELIVERED' ? current : await tx.shipment.update({
         where: { id },
         data: {
           status: 'DELIVERED', deliveredAt: new Date(), lastUpdatedById: userId,
           lastUpdateAction: 'DELIVER_SHIPMENT', lastUpdateDetails: JSON.stringify({}), lastUpdatedAt: new Date(),
         },
       });
-      return updated;
+      const invoicing = await OrderIntegrationService.processShipmentDeliveryToInvoice({ salesOrderId: shipment.salesOrderId, userId }, tx);
+      await tx.salesOrder.update({
+        where: { id: shipment.salesOrderId },
+        data: {
+          status: 'COMPLETED', lastUpdatedById: userId, lastUpdateAction: 'DELIVER_SHIPMENT',
+          lastUpdateDetails: JSON.stringify({ shipmentId: id, invoiceId: invoicing.invoice?.id ?? null }), lastUpdatedAt: new Date(),
+        },
+      });
+      return {
+        shipment,
+        salesOrderId: shipment.salesOrderId,
+        shipmentId: shipment.id,
+        status: shipment.status,
+        invoicing,
+      };
     });
-
-    const { OrderIntegrationService } = await import('../integration/order-integration.service.js');
-    const invoicing = await OrderIntegrationService.processShipmentDeliveryToInvoice({ salesOrderId: shipment.salesOrderId, userId });
-    await prisma.salesOrder.update({
-      where: { id: shipment.salesOrderId },
-      data: {
-        status: 'COMPLETED', lastUpdatedById: userId, lastUpdateAction: 'DELIVER_SHIPMENT',
-        lastUpdateDetails: JSON.stringify({ shipmentId: id, invoiceId: invoicing.invoice?.id ?? null }), lastUpdatedAt: new Date(),
-      },
-    });
-    return {
-      shipment,
-      salesOrderId: shipment.salesOrderId,
-      shipmentId: shipment.id,
-      status: shipment.status,
-      invoicing,
-    };
   }
 
   static async createReturn(input: ReturnInput, userId: string) {

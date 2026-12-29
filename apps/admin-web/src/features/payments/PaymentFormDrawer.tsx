@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useRef, useEffect, useMemo } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -24,6 +24,7 @@ type Values = z.infer<typeof schema>;
 /** BM5 – Phiếu thu tiền. QĐ5: số tiền thu không vượt quá số tiền đại lý đang nợ. */
 export function PaymentFormDrawer({ open, onClose, defaultDealerId }: { open: boolean; onClose: () => void; defaultDealerId?: string }) {
   const toast = useToast();
+  const requestId = useRef('');
   const create = useCreatePayment();
   const { data: dealers } = useDealers({ limit: 100, sortBy: 'name', sortOrder: 'asc' });
   const {
@@ -38,7 +39,9 @@ export function PaymentFormDrawer({ open, onClose, defaultDealerId }: { open: bo
   } = useForm<Values>({ resolver: zodResolver(schema) });
 
   useEffect(() => {
-    if (open) reset({ dealerId: defaultDealerId ?? '', amount: undefined, paymentDate: toDateInput(), paymentMethod: 'CASH', notes: '' });
+    if (!open) return;
+    requestId.current = crypto.randomUUID();
+    reset({ dealerId: defaultDealerId ?? '', amount: undefined, paymentDate: toDateInput(), paymentMethod: 'CASH', notes: '' });
   }, [open, defaultDealerId, reset]);
 
   const dealerId = watch('dealerId');
@@ -53,7 +56,7 @@ export function PaymentFormDrawer({ open, onClose, defaultDealerId }: { open: bo
       return;
     }
     try {
-      const p = await create.mutateAsync({ ...v, paymentDate: dateInputToIso(v.paymentDate) });
+      const p = await create.mutateAsync({ ...v, requestId: requestId.current, paymentDate: dateInputToIso(v.paymentDate) });
       toast.success(`Lập phiếu thu ${p.receiptNumber} thành công · ${formatVnd(p.amount)}`);
       onClose();
     } catch (e) {

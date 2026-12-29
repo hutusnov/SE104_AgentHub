@@ -23,11 +23,21 @@ export const lineAmount = (l: LineDraft, products: Product[], mode: 'purchase' |
 
 /** Bảng dòng hàng dùng chung cho BM2 (nhập: sửa đơn giá nhập) và BM3 (xuất: đơn giá xuất = giá nhập × tỷ lệ, chỉ đọc). */
 export function LinesEditor({ mode, lines, onChange, products }: { mode: 'purchase' | 'sales'; lines: LineDraft[]; onChange: (l: LineDraft[]) => void; products: Product[] }) {
+  const selected = lines.filter(line => line.skuId);
+  const repeats = selected.filter((line, i) => selected.findIndex(x => x.skuId === line.skuId) !== i);
+  const conflict = mode === 'purchase' && repeats.some(line =>
+    selected.some(x => x.skuId === line.skuId && x.unitPrice !== line.unitPrice));
   const patch = (key: number, p: Partial<LineDraft>) => onChange(lines.map((l) => (l.key === key ? { ...l, ...p } : l)));
   const total = lines.reduce((s, l) => s + lineAmount(l, products, mode), 0);
 
   return (
     <div className="space-y-3">
+      {repeats.length > 0 && (
+        <p role="status" className="text-sm font-medium text-amber-800">
+          {conflict ? 'Cùng một SKU có nhiều đơn giá nhập. Vui lòng thống nhất giá hoặc tách phiếu.'
+            : 'Các dòng cùng SKU sẽ được cộng số lượng khi lưu phiếu.'}
+        </p>
+      )}
       {lines.map((l, i) => {
         const p = products.find((x) => x.id === l.skuId);
         const over = mode === 'sales' && p && (l.quantity ?? 0) > p.stock;

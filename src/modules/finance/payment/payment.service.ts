@@ -1,8 +1,7 @@
 import prisma from '../../../config/prisma.js';
 import { CreatePaymentInput, QueryPaymentInput } from './payment.schema.js';
-import { BusinessRuleViolationError, NotFoundError, ValidationError } from '../../../middleware/error.middleware.js';
+import { AppError, BusinessRuleViolationError, NotFoundError, ValidationError } from '../../../middleware/error.middleware.js';
 import { DebtTransactionType, InvoiceStatus } from '../../../config/constants.js';
-import { BusinessRulesService } from '../../rules/business-rules.service.js';
 
 type CurrentActor = { id: string; role?: string | null };
 
@@ -12,47 +11,14 @@ export class PaymentService {
    */
   public static async createPayment(data: CreatePaymentInput, collectedBy?: CurrentActor | string | null) {
     const actor = typeof collectedBy === 'string' ? { id: collectedBy, role: null } : collectedBy;
-    // 1. Kiểm tra đại lý tồn tại
-    const dealer = await prisma.dealer.findUnique({
-      where: { id: data.dealerId },
-      include: {
-        district: true,
-        tier: true,
-      },
-    });
-
-    if (!dealer) {
-      throw new NotFoundError('Đại lý', data.dealerId);
-    }
-
-    if (dealer.status !== 'ACTIVE') {
-      throw new ValidationError(`Đại lý đang ở trạng thái ${dealer.status}, không thể thực hiện giao dịch thu tiền.`);
-    }
-
-    // 2. Kiểm tra quy định QĐ5: Số tiền thu không vượt quá số tiền đại lý đang nợ
-    if (dealer.currentDebt <= 0) {
-      throw new BusinessRuleViolationError(
-        'QD5',
-        `Đại lý "${dealer.name}" hiện không có công nợ (Nợ hiện tại: 0 đ). Không thể lập phiếu thu.`,
-        { dealerId: dealer.id, currentDebt: 0, requestedAmount: data.amount }
-      );
-    }
-
-    if (data.amount > dealer.currentDebt) {
-      throw new BusinessRuleViolationError(
-        'QD5',
-        `Số tiền thu (${data.amount.toLocaleString('vi-VN')} đ) vượt quá số tiền đại lý đang nợ (${dealer.currentDebt.toLocaleString('vi-VN')} đ) theo quy định QĐ5.`,
-        {
-          dealerId: dealer.id,
-          currentDebt: dealer.currentDebt,
-          requestedAmount: data.amount,
-          excessAmount: data.amount - dealer.currentDebt,
-        }
-      );
-    }
-
-    // 3. Thực hiện giao dịch nguyên tử trong Database Transaction
     const result = await prisma.$transaction(async (tx) => {
+      if (data.requestId) {
+        const requestId = data.requestId.toLowerCase();
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${requestId}, 5))`;
+        if (await tx.payment.findUnique({ where: { requestId } })) {
+          throw new AppError('Phiếu thu này đã được ghi nhận. Hãy kiểm tra danh sách phiếu.', 409, 'DUPLICATE_PAYMENT');
+        }
+      }
       // Serialize all receipts for this dealer before checking the current debt.
       await tx.$queryRaw`SELECT "id" FROM "Dealer" WHERE "id" = ${data.dealerId} FOR UPDATE`;
       const freshDealer = await tx.dealer.findUnique({
@@ -63,6 +29,7 @@ export class PaymentService {
         throw new NotFoundError('Đại lý', data.dealerId);
       }
 
+      if (freshDealer.status !== 'ACTIVE') throw new ValidationError('Đại lý không hoạt động');
       if (data.amount > freshDealer.currentDebt) {
         throw new BusinessRuleViolationError(
           'QD5',
@@ -83,6 +50,7 @@ export class PaymentService {
           lastUpdateAction: 'CREATE_PAYMENT',
           lastUpdateDetails: JSON.stringify({ dealerId: data.dealerId, amount: data.amount }),
           lastUpdatedAt: new Date(),
+          requestId: data.requestId,
           receiptNumber,
           dealerId: data.dealerId,
           amount: data.amount,
@@ -304,6 +272,8 @@ export class PaymentService {
     const dateStr = today.toISOString().slice(0, 10).replace(/-/g, '');
     const prefix = `PT-${dateStr}-`;
 
+    // Different dealers can issue documents with the same daily prefix concurrently.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${prefix}, 0))`;
     const count = await tx.payment.count({
       where: {
         receiptNumber: { startsWith: prefix },

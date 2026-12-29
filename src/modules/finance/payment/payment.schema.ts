@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { PaymentMethod } from '../../../config/constants.js';
 
 export const createPaymentSchema = z.object({
+  requestId: z.string().uuid().optional(),
   dealerId: z.string().min(1, 'dealerId is required'),
   amount: z.number().int().positive('Số tiền thu phải là số nguyên dương (> 0)'),
   paymentDate: z.string().datetime().optional().or(z.date().optional()),
@@ -11,6 +12,7 @@ export const createPaymentSchema = z.object({
 });
 
 export interface CreatePaymentInput {
+  requestId?: string;
   dealerId: string;
   amount: number;
   paymentDate?: string | Date;

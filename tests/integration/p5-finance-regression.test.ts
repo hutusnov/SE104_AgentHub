@@ -16,7 +16,7 @@ describe('P5 finance regression', () => {
 
   async function dealer(debt = 0) {
     return prisma.dealer.create({ data: {
-      code: `P5-${randomUUID()}`, name: 'P5 regression', phone: '0901234567', address: 'Test', email: '',
+      code: `P5-${randomUUID()}`, name: `P5 regression ${randomUUID()}`, phone: '0901234567', address: 'Test', email: '',
       districtId, tierId, currentDebt: debt,
     } });
   }

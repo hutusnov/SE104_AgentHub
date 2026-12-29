@@ -29,57 +29,32 @@ export class OrderIntegrationService {
     invoiceNumber?: string;
     notes?: string;
     userId?: string;
-  }) {
-    const order = await prisma.salesOrder.findUnique({
-      where: { id: params.salesOrderId },
-      include: {
-        dealer: true,
-        items: true,
-      },
-    });
+  }, transaction?: Prisma.TransactionClient) {
+    const issue = async (tx: Prisma.TransactionClient) => {
+      await tx.$queryRaw`SELECT "id" FROM "SalesOrder" WHERE "id" = ${params.salesOrderId} FOR UPDATE`;
+      const order = await tx.salesOrder.findUnique({ where: { id: params.salesOrderId } });
+      if (!order) throw new NotFoundError('Đơn hàng', params.salesOrderId);
+      const invoice = await tx.invoice.findUnique({ where: { salesOrderId: order.id } });
+      if (invoice) {
+        // Subsequent payments can change paidAmount, but never the owner or original total.
+        if (invoice.dealerId !== order.dealerId || invoice.totalAmount !== order.totalAmount || invoice.status === 'CANCELLED') {
+          throw new ValidationError('Hóa đơn đã lưu không khớp với đơn hàng. Cần đối chiếu trước khi giao.');
+        }
+        return { alreadyExists: true, invoice };
+      }
 
-    if (!order) {
-      throw new NotFoundError('Đơn hàng', params.salesOrderId);
-    }
-
-    // Check if invoice already created for this order
-    const existingInvoice = await prisma.invoice.findFirst({
-      where: { salesOrderId: params.salesOrderId },
-    });
-
-    if (existingInvoice) {
-      return {
-        alreadyExists: true,
-        invoice: existingInvoice,
-      };
-    }
-
-    // Create invoice via InvoiceService to trigger QD3 validation & debt ledger entry
-    let result;
-    try {
-      result = await InvoiceService.createInvoice(
-        {
-          dealerId: order.dealerId,
-          salesOrderId: order.id,
-          totalAmount: order.totalAmount,
-          paidAmount: order.paidAmount,
-          issueDate: order.issueDate,
-          invoiceNumber: params.invoiceNumber,
-          notes: params.notes || `Xuất hóa đơn tự động từ đơn hàng ${order.orderNumber}`,
-        },
-        params.userId
-      );
-    } catch (error) {
-      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') throw error;
-      const invoice = await prisma.invoice.findUnique({ where: { salesOrderId: order.id } });
-      if (!invoice) throw error;
-      return { alreadyExists: true, invoice };
-    }
-
-    return {
-      alreadyExists: false,
-      ...result,
+      const result = await InvoiceService.issueInTransaction(tx, {
+        dealerId: order.dealerId,
+        salesOrderId: order.id,
+        totalAmount: order.totalAmount,
+        paidAmount: order.paidAmount,
+        issueDate: order.issueDate,
+        invoiceNumber: params.invoiceNumber,
+        notes: params.notes || `Xuất hóa đơn tự động từ đơn hàng ${order.orderNumber}`,
+      }, params.userId);
+      return { alreadyExists: false, ...result };
     };
+    return transaction ? issue(transaction) : prisma.$transaction(issue);
   }
 
   /**

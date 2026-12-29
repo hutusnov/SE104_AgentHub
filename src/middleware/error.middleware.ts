@@ -51,6 +51,10 @@ export function errorHandler(
   res: Response,
   next: NextFunction
 ): void {
+  if (err?.code === 'P2002') {
+    res.status(409).json({ success: false, code: 'DUPLICATE_RECORD', message: 'Mã hoặc bản ghi đã tồn tại.' });
+    return;
+  }
   if (err instanceof ZodError) {
     res.status(400).json({
       success: false,

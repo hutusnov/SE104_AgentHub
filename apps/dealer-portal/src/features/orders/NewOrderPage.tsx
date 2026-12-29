@@ -58,6 +58,9 @@ export default function NewOrderPage() {
     <>
       <PageHeader title="Đặt hàng mới" description="Chọn sản phẩm và số lượng để tạo đơn hàng." />
 
+      {new Set(selectedLines.map(line => line.skuId)).size < selectedLines.length && (
+        <p role="status" className="mb-4 text-sm text-amber-800">Các dòng cùng SKU sẽ được cộng số lượng khi đặt hàng.</p>
+      )}
       {(catalog.error || warehouses.error || createOrder.error) && (
         <p role="alert" className="mb-4 rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">
           {errorMessage(createOrder.error ?? catalog.error ?? warehouses.error)}

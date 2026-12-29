@@ -169,8 +169,8 @@ describe('P3 BM1/BM4 dealer API with migrated PostgreSQL', () => {
   it('defaults admission date/email and generates distinct codes under concurrent admission', async () => {
     const q = await prisma.district.create({ data: { code: 'P3-DEFAULT', name: 'Quận mã tự sinh' } });
     const body = { name: 'Tự sinh', phone: '0901234567', address: 'ABC', districtId: q.id, tierId };
-    const results = await Promise.all([1, 2].map(() => request(app).post('/api/v1/dealers')
-      .set('Authorization', `Bearer ${token}`).send(body)));
+    const results = await Promise.all([1, 2].map(i => request(app).post('/api/v1/dealers')
+      .set('Authorization', `Bearer ${token}`).send({ ...body, name: body.name + i })));
     expect(results.map((r) => r.status)).toEqual([201, 201]);
     expect(new Set(results.map((r) => r.body.data.code)).size).toBe(2);
     for (const r of results) {

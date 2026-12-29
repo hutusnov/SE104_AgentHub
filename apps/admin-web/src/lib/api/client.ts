@@ -1,3 +1,4 @@
+import { fetchWithWarning } from '../../../../shared/duplicate-warning';
 import { handleMock } from '@/mocks/mock-server';
 import { ApiError } from './errors';
 import type { ApiResponse, Pagination } from './types';
@@ -40,7 +41,7 @@ async function raw(method: string, path: string, opts: { params?: Params; body?:
   const qs = new URLSearchParams(query).toString();
   let response: Response;
   try {
-    response = await fetch(`${BASE_URL}${path}${qs ? `?${qs}` : ''}`, {
+    response = await fetchWithWarning(`${BASE_URL}${path}${qs ? `?${qs}` : ''}`, {
       method,
       headers: {
         'Content-Type': 'application/json',

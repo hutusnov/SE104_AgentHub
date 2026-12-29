@@ -1,9 +1,11 @@
+import { checkPayment } from '../../duplicate-check.js';
 import { Request, Response, NextFunction } from 'express';
 import { PaymentService } from './payment.service.js';
 
 export class PaymentController {
   public static async createPayment(req: Request, res: Response, next: NextFunction) {
     try {
+      await checkPayment(req, req.body);
       const result = await PaymentService.createPayment(
         req.body,
         req.user ? { id: req.user.id, role: req.user.role } : null,

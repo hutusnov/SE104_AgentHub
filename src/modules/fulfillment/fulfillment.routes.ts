@@ -1,3 +1,4 @@
+import { checkName, checkOrder } from '../duplicate-check.js';
 import { Router, type RequestHandler } from 'express';
 import { authenticate, requireRoles } from '../../middleware/auth.middleware.js';
 import { ForbiddenError } from '../../middleware/error.middleware.js';
@@ -19,7 +20,9 @@ router.get('/warehouses', requireRoles(UserRole.ADMIN, UserRole.SALES, UserRole.
 }));
 
 router.post('/warehouses', requireRoles(UserRole.ADMIN), asyncRoute(async (req, res) => {
-  res.status(201).json({ success: true, data: await FulfillmentService.createWarehouse(warehouseSchema.parse(req.body), req.user!.id) });
+  const data = warehouseSchema.parse(req.body);
+  await checkName(req, 'warehouse', data);
+  res.status(201).json({ success: true, data: await FulfillmentService.createWarehouse(data, req.user!.id) });
 }));
 
 router.get('/fulfillment/products', requireRoles(UserRole.ADMIN, UserRole.SALES, UserRole.WAREHOUSE, UserRole.ACCOUNTANT), asyncRoute(async (req, res) => {
@@ -61,6 +64,7 @@ router.post(['/sales-orders', '/sales-vouchers'], requireRoles(UserRole.ADMIN, U
   const input = orderSchema.parse(req.body);
   if (req.user!.role === UserRole.DEALER && req.user!.dealerId !== input.dealerId) throw new ForbiddenError('Đại lý chỉ được tạo đơn cho chính mình');
   if (req.user!.role === UserRole.DEALER && input.paidAmount > 0) throw new ForbiddenError('Chỉ nhân viên được ghi nhận số tiền trả ngay');
+  await checkOrder(req, input);
   const order = await FulfillmentService.createOrder(input, req.user!.id);
   res.status(201).json({ success: true, data: order });
 }));
