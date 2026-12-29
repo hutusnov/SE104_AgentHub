@@ -15,7 +15,7 @@ const schema = z.object({
   name: z.string().trim().min(1, 'Tên đại lý là bắt buộc'),
   tierId: z.string().min(1, 'Chọn loại đại lý'),
   districtId: z.string().min(1, 'Chọn quận'),
-  phone: z.string().regex(/^\d{9,11}$/, 'Số điện thoại gồm 9–11 chữ số'),
+  phone: z.string().transform(v => v.replace(/[\s().-]/g, '').replace(/^\+84/, '0')).pipe(z.string().regex(/^\d{9,11}$/, 'Số điện thoại gồm 9–11 chữ số')),
   email: z.string().email('Email không hợp lệ').or(z.literal('')),
   address: z.string().trim().min(1, 'Địa chỉ là bắt buộc'),
   receivedDate: z.string().min(1, 'Chọn ngày tiếp nhận'),

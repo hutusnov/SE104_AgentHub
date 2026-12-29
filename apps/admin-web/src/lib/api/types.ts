@@ -114,6 +114,7 @@ export interface Payment {
 }
 
 export interface PaymentInput {
+  requestId?: string;
   dealerId: string;
   amount: number;
   paymentDate?: string;

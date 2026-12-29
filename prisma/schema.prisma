@@ -227,6 +227,7 @@ model OrderItem {
   updatedAt    DateTime           @updatedAt
   reservations StockReservation[]
   returnItems  SalesReturnItem[]
+  @@unique([salesOrderId, skuId])
 }
 
 model Warehouse {
@@ -282,6 +283,7 @@ model InventoryMovement {
 }
 
 model PurchaseReceipt {
+  requestId     String?  @unique @db.Uuid
   id            String                @id @default(cuid())
   receiptNumber String                @unique
   warehouseId   String
@@ -311,6 +313,7 @@ model PurchaseReceiptLine {
   amount            Int
 
   @@index([skuId])
+  @@unique([purchaseReceiptId, skuId])
 }
 
 model StockReservation {
@@ -349,6 +352,7 @@ model Shipment {
   lastUpdateAction  String?
   lastUpdateDetails String?
   lastUpdatedAt     DateTime?
+  @@unique([salesOrderId])
 }
 
 model SalesReturn {
@@ -388,6 +392,7 @@ model SalesReturnItem {
   amount      Int
 
   @@index([orderItemId])
+  @@unique([returnId, orderItemId])
 }
 
 model Invoice {
@@ -419,6 +424,7 @@ model Invoice {
 }
 
 model Payment {
+  requestId     String?  @unique @db.Uuid
   id            String   @id @default(cuid())
   receiptNumber String   @unique // Số phiếu thu BM5, e.g. PT-20260930-0001
   dealerId      String
@@ -449,6 +455,7 @@ model PaymentInvoiceAllocation {
   invoice   Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   amount    Int
   createdAt DateTime @default(now())
+  @@unique([paymentId, invoiceId])
 }
 
 model DebtLedger {

@@ -27,7 +27,7 @@ describe('P3 reference administration and BM1 frontend contract', () => {
     await prisma.$disconnect();
   });
   it('keeps districts read-only and restricts tier changes to Admin', async () => {
-    districtId = (await prisma.district.create({ data: { code: 'REF-Q', name: 'Quận P3' } })).id;
+    districtId = (await prisma.district.create({ data: { code: 'REF-Q', name: 'Quận P3 tham chiếu' } })).id;
     expect((await call('get', 'districts')).body.data).toBeInstanceOf(Array);
     expect((await call('post', 'districts', { code: 'NOT-ALLOWED', name: 'Extra' })).status).toBe(404);
     expect((await call('post', 'dealer-tiers', { name: 'Forbidden', maxDebt: 0 }, sales)).status).toBe(403);

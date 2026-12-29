@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
 import { Button } from '@/components/ui/Button';
@@ -28,6 +28,7 @@ export default function PurchaseReceiptsPage() {
   const { data, isLoading, error } = usePurchaseReceipts(page);
   const { data: products } = useProducts();
   const { data: warehouses } = useWarehouses();
+  const requestId = useRef('');
   const create = useCreatePurchaseReceipt();
   const writable = user?.role === 'ADMIN' || user?.role === 'WAREHOUSE';
 
@@ -36,6 +37,7 @@ export default function PurchaseReceiptsPage() {
     setReceivedAt(toDateInput());
     setLines([newLine()]);
     setFormError(null);
+    requestId.current = crypto.randomUUID();
     setCreating(true);
   };
 
@@ -43,9 +45,13 @@ export default function PurchaseReceiptsPage() {
     setFormError(null);
     if (!warehouseId) return setFormError('Vui lòng chọn kho nhận hàng.');
     const valid = lines.every((l) => l.skuId && l.quantity && l.quantity > 0 && l.unitPrice && l.unitPrice > 0);
+    if (lines.some(line => lines.some(x => x.skuId && x.skuId === line.skuId && x.unitPrice !== line.unitPrice))) {
+      return setFormError('Vui lòng thống nhất giá nhập cho cùng SKU hoặc tách thành hai phiếu.');
+    }
     if (!valid) return setFormError('Mỗi dòng cần chọn mặt hàng, số lượng và đơn giá nhập lớn hơn 0.');
     try {
       const r = await create.mutateAsync({
+        requestId: requestId.current,
         warehouseId,
         receivedAt: receivedAt ? dateInputToIso(receivedAt) : undefined,
         lines: lines.map((l) => ({ skuId: l.skuId, quantity: l.quantity!, unitCost: l.unitPrice! })),

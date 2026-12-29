@@ -89,7 +89,7 @@ export const useSalesVouchers = (page: number) =>
 export function useCreatePurchaseReceipt() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: { warehouseId: string; receivedAt?: string; lines: Array<{ skuId: string; quantity: number; unitCost: number }> }) => {
+    mutationFn: async (body: { requestId: string; warehouseId: string; receivedAt?: string; lines: Array<{ skuId: string; quantity: number; unitCost: number }> }) => {
       const raw = await api.post<any>('/purchase-receipts', body);
       return mapReceipt(raw.data);
     },

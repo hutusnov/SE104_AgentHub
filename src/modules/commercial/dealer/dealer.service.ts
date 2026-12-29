@@ -23,6 +23,9 @@ function translateError(error: unknown): never {
     throw new BusinessRuleViolationError('QD1', 'Quận đã đầy hoặc quận/loại đại lý không hoạt động');
   }
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    if (error.code === 'P2002' && String(error.meta?.target).includes('agenthub_phone')) {
+      throw new AppError('Đã có đại lý cùng tên, điện thoại và địa chỉ.', 409, 'DEALER_EXISTS');
+    }
     if (error.code === 'P2002') throw new AppError('Mã đại lý đã tồn tại', 409, 'DEALER_CODE_EXISTS');
     if (error.code === 'P2003') throw new AppError('Quận hoặc loại đại lý không hợp lệ', 422, 'INVALID_REFERENCE');
     if (error.code === 'P2025') throw new NotFoundError('Dealer');

@@ -3,7 +3,7 @@ import { z } from 'zod';
 const text = (max: number) => z.string().trim().min(1).max(max);
 const fields = {
   name: text(200),
-  phone: text(20).regex(/^\+?[0-9]{8,15}$/),
+  phone: text(30).transform(v => v.replace(/[\s().-]/g, '').replace(/^\+84/, '0')).pipe(z.string().regex(/^\+?[0-9]{8,15}$/)),
   address: text(500),
   email: z.string().trim().email().max(254).or(z.literal('')),
   districtId: text(100),
