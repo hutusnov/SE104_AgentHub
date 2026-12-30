@@ -9,9 +9,8 @@ P4 bổ sung workflow trên backend dùng chung Express/Prisma/PostgreSQL. Migra
 3. Duyệt đơn khóa hồ sơ đại lý và từng dòng tồn kho; kiểm tra hạn mức QĐ3 bao gồm các đơn đã duyệt chưa lập hóa đơn; giữ hàng bằng `Inventory.reserved` và tạo `StockReservation`.
 4. Xuất kho chuyển reservation sang `FULFILLED`, giảm đồng thời `onHand` và `reserved`, ghi movement; trạng thái đơn thành `SHIPPED`.
 5. Xác nhận giao tạo hóa đơn P5 rồi mới kết thúc đơn. Trong thời gian hóa đơn chưa ghi nhận xong, đơn vẫn ở `SHIPPED` và tiếp tục được tính vào cam kết hạn mức. Gọi lại endpoint giao là an toàn để thử lại tích hợp hóa đơn nếu bước tài chính trước đó gặp lỗi.
-6. Trả hàng phải tham chiếu dòng thuộc đơn đã xuất. Khi kho xác nhận nhận hàng, hệ thống cộng tồn, cấn trừ hóa đơn chưa thanh toán của đơn và ghi `DebtLedger` trong cùng transaction. Trường `debtCreditAmount` là khoản cấn trừ công nợ, không biểu thị hoàn tiền mặt.
 
-Hủy đơn trước khi xuất sẽ giải phóng reservation. Sau khi xuất kho, không thể hủy đơn; cần đi qua workflow trả hàng. Tồn khả dụng là `onHand - reserved`. Tiền lưu theo số nguyên VND.
+Hủy đơn trước khi xuất sẽ giải phóng reservation. Sau khi xuất kho, không thể hủy đơn. Tồn khả dụng là `onHand - reserved`. Tiền lưu theo số nguyên VND.
 
 ## API
 
@@ -22,7 +21,7 @@ Mọi API yêu cầu JWT. Admin có quyền mọi thao tác; các quyền khác 
 | GET/POST | `/api/v1/warehouses` | Đọc: nhân sự; tạo: ADMIN | Danh sách/tạo kho |
 | GET | `/api/v1/products` | SALES, WAREHOUSE, ACCOUNTANT, ADMIN | SKU, giá hiệu lực và tồn khả dụng |
 | GET | `/api/v1/inventory` | Nhân sự nội bộ | Tồn và số lượng đã giữ |
-| GET | `/api/v1/inventory/movements` | Nhân sự nội bộ | Lịch sử nhập/xuất/trả |
+| GET | `/api/v1/inventory/movements` | Nhân sự nội bộ | Lịch sử nhập/xuất |
 | GET/POST | `/api/v1/purchase-receipts` | Đọc: ADMIN/WAREHOUSE/ACCOUNTANT; nhập: ADMIN/WAREHOUSE | Tra cứu/lập phiếu nhập |
 | GET/POST | `/api/v1/sales-orders` | Đọc: nhân sự/DEALER; tạo: ADMIN/SALES/DEALER | Đơn hàng và dòng hàng |
 | POST | `/api/v1/sales-orders/:id/approve` | ADMIN, SALES | Kiểm tra QĐ3, giữ kho |
@@ -30,12 +29,8 @@ Mọi API yêu cầu JWT. Admin có quyền mọi thao tác; các quyền khác 
 | POST | `/api/v1/shipments/:id/dispatch` | ADMIN, WAREHOUSE | Xuất kho |
 | GET | `/api/v1/shipments/:id` | Nhân sự nội bộ | Chi tiết phiếu giao |
 | POST | `/api/v1/shipments/:id/deliver` | ADMIN, WAREHOUSE | Xác nhận giao, tích hợp hóa đơn |
-| GET/POST | `/api/v1/returns` | Đọc: nhân sự hoặc DEALER xem dữ liệu của mình; tạo: ADMIN/SALES/DEALER | Tra cứu/tạo yêu cầu trả |
-| POST | `/api/v1/returns/:id/approve` | ADMIN, SALES | Duyệt yêu cầu trả |
-| POST | `/api/v1/returns/:id/reject` | ADMIN, SALES | Từ chối yêu cầu trả |
-| POST | `/api/v1/returns/:id/receive` | ADMIN, WAREHOUSE | Nhận hàng, cộng tồn, cấn trừ nợ |
 
-`POST /api/v1/sales-vouchers` và `GET /api/v1/sales-vouchers` vẫn là alias tương thích tên màn hình P2; payload chuẩn dùng `warehouseId`, `dealerId`, `items: [{ skuId, quantity }]`. Thiếu tồn trả `INSUFFICIENT_STOCK`; vượt số lượng được trả trả `RETURN_QUANTITY_EXCEEDED`; hạn mức công nợ duyệt đơn trả `RULE_VIOLATION_QD3`.
+`POST /api/v1/sales-vouchers` và `GET /api/v1/sales-vouchers` vẫn là alias tương thích tên màn hình P2; payload chuẩn dùng `warehouseId`, `dealerId`, `items: [{ skuId, quantity }]`. Thiếu tồn trả `INSUFFICIENT_STOCK`; hạn mức công nợ duyệt đơn trả `RULE_VIOLATION_QD3`.
 
 ## Cấu hình môi trường
 
@@ -91,7 +86,6 @@ Test P4 đăng nhập bằng admin demo do seed tạo (`admin@agenthub.vn` / `pa
 - Tạo đơn tính giá từ `Pricing`, duyệt đơn và giữ tồn.
 - Thiếu tồn bị từ chối, transaction rollback không để lại reservation.
 - Xuất kho giảm tồn/giải phóng giữ hàng; xác nhận giao tích hợp một hóa đơn, retry không tạo hóa đơn trùng.
-- Tạo, duyệt và nhận trả hàng; tồn kho và công nợ được cập nhật, nhận lặp bị từ chối.
 - Duyệt đồng thời một đơn chỉ thành công một lần.
 
 Nếu test báo lỗi kết nối/xác thực PostgreSQL, kiểm tra service đang chạy, database đã tồn tại và user/password trong `TEST_DATABASE_URL` đúng, sau đó chạy lại. Nếu báo thiếu quyền tạo schema, cấp quyền `CREATE` trên database test cho user đó. Các lệnh `npm run db:migrate` và `npm run db:seed` dùng cho môi trường phát triển riêng, không cần chạy trước test (test tự migrate/seed trong schema cô lập).
@@ -111,3 +105,5 @@ npm run dev
 Seed tạo kho mặc định `KHO-CHINH`. `npm run db:seed` có thể reset dữ liệu giao dịch demo và công nợ; chỉ chạy trên database local/demo. Nhập kho nhận `unitCost` tùy chọn; nếu bỏ qua, dùng giá nhập đang hiệu lực của SKU.
 
 API P4 đã có; các trang P2 hiện vẫn gọi mock và cần được nối contract P4 riêng trước khi bỏ nhãn MOCK.
+
+Các bảng `Return` và `SalesReturnItem` được giữ để bảo toàn dữ liệu lịch sử. Các API trả hàng đã ngừng sử dụng.

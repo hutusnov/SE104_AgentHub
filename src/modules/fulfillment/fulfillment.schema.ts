@@ -58,16 +58,6 @@ export const orderSchema = z.object({
   })).min(1).max(100).transform(mergeLines),
 });
 
-export const returnSchema = z.object({
-  salesOrderId: z.string().min(1),
-  reason: z.string().trim().min(1).max(500),
-  notes: z.string().max(500).optional(),
-  items: z.array(z.object({
-    orderItemId: z.string().min(1),
-    quantity: z.number().int().positive().max(1_000_000),
-  })).min(1).max(100),
-});
-
 export const listQuerySchema = z.object({
   ...pageQuery,
   warehouseId: z.string().optional(),
@@ -80,4 +70,3 @@ export const idSchema = z.object({ id: z.string().min(1) });
 
 export type ReceiptInput = z.infer<typeof receiptSchema>;
 export type OrderInput = z.infer<typeof orderSchema>;
-export type ReturnInput = z.infer<typeof returnSchema>;

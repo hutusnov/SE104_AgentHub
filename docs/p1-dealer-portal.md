@@ -1,6 +1,6 @@
 # P1: Dealer Portal Frontend
 
-Branch P1 xây dựng giao diện tự phục vụ dành cho đại lý, cho phép đại lý xem thông tin hồ sơ, duyệt danh mục sản phẩm, đặt đơn hàng, kiểm tra công nợ và gửi yêu cầu trả hàng. Frontend dùng React 18, TypeScript strict và Tailwind CSS v4, cùng stack với P2 để đảm bảo đồng bộ thiết kế.
+Branch P1 xây dựng giao diện tự phục vụ dành cho đại lý, cho phép đại lý xem thông tin hồ sơ, duyệt danh mục sản phẩm, đặt đơn hàng, kiểm tra công nợ. Frontend dùng React 18, TypeScript strict và Tailwind CSS v4, cùng stack với P2 để đảm bảo đồng bộ thiết kế.
 
 ## Phạm vi đã triển khai
 
@@ -13,7 +13,6 @@ Branch P1 xây dựng giao diện tự phục vụ dành cho đại lý, cho ph�
 - Danh sách đơn hàng: lọc theo trạng thái, xem chi tiết từng đơn và tiến trình xử lý.
 - Hóa đơn: danh sách kèm bộ lọc trạng thái, số tiền còn lại.
 - Công nợ BM5: tóm tắt nợ, đồng hồ hạn mức, lịch sử sổ cái.
-- Yêu cầu trả hàng: danh sách và form tạo yêu cầu mới.
 - Mock server chạy trong trình duyệt: mô phỏng toàn bộ API để phát triển offline.
 
 ## Cấu trúc mã nguồn
@@ -39,7 +38,6 @@ apps/dealer-portal/
 │   │   ├── orders/                         # OrdersPage, NewOrderPage, OrderDetailPage, badges
 │   │   ├── invoices/InvoicesPage.tsx
 │   │   ├── debt/DebtPage.tsx               # BM5
-│   │   └── returns/ReturnsPage.tsx
 │   ├── lib/
 │   │   ├── api/                            # client.ts, types.ts, errors.ts
 │   │   └── format.ts                       # formatVnd, formatDate
@@ -76,9 +74,8 @@ App chạy cố định trên cổng **5174** (admin-web dùng 5173). Nếu cổ
 | Chi tiết đơn hàng | `/orders/:id` | BM3 | P4 sales-orders |
 | Hóa đơn | `/invoices` | BM3 | P5 invoices |
 | Công nợ | `/debt` | BM5, QĐ3 | P5 debt, debt-ledger |
-| Yêu cầu trả hàng | `/returns` | — | P4 returns |
 
-Khi chạy `dev:real`, các màn hình đăng nhập, dashboard, hồ sơ, danh mục, đơn hàng, hóa đơn, công nợ và trả hàng dùng API backend. Chế độ mặc định vẫn sử dụng mock server.
+Khi chạy `dev:real`, các màn hình đăng nhập, dashboard, hồ sơ, danh mục, đơn hàng, hóa đơn, công nợ dùng API backend. Chế độ mặc định vẫn sử dụng mock server.
 
 ## Tài khoản mẫu (mock server)
 
@@ -105,10 +102,9 @@ Khi chạy `dev:real`, các màn hình đăng nhập, dashboard, hồ sơ, danh 
 
 - **Đặt hàng — `/orders/new`**: lấy SKU và kho qua `GET /api/v1/skus` và `/warehouses`; tạo đơn bằng `POST /api/v1/sales-orders` với `{ dealerId, warehouseId, items: [{ skuId, quantity }], notes }`. Backend tính giá theo bảng giá hiện hành và trả lỗi nghiệp vụ nếu đơn không hợp lệ.
 - **Danh sách đơn — `/orders`**: `GET /api/v1/sales-orders` lọc theo `status`; backend tự thu hẹp theo dealer từ token.
-- **Trả hàng — `/returns`**: chọn đơn đã giao, khai báo mặt hàng và số lượng trả, sau đó gửi `salesOrderId`, `reason` và `items: [{ orderItemId, quantity }]`.
 
 ## Phần tiếp theo
 
-- Bổ sung kiểm thử UI cho luồng đặt đơn/trả hàng và các lỗi nghiệp vụ từ API.
+- Bổ sung kiểm thử UI cho luồng đặt đơn và các lỗi nghiệp vụ từ API.
 - Kiểm tra responsive trên màn hình điện thoại (< 640px) cho bảng và form đặt hàng.
 - Viết test component cho form tạo đơn và các trạng thái lỗi nghiệp vụ (vượt nợ, hết hàng).

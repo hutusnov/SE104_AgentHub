@@ -199,18 +199,3 @@ export interface DebtSummary {
   lastPaymentDate?: string | null;
   lastPaymentAmount?: number | null;
 }
-
-/** Returns */
-export type ReturnStatus = 'REQUESTED' | 'APPROVED' | 'REJECTED' | 'COMPLETED' | 'RECEIVED';
-
-export interface ReturnRequest {
-  id: string;
-  returnNumber: string;
-  salesOrderId: string;
-  orderNumber?: string;
-  status: ReturnStatus;
-  reason: string;
-  debtCreditAmount: number;
-  createdAt: string;
-  salesOrder?: { orderNumber: string } | null;
-}

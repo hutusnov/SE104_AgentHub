@@ -19,7 +19,7 @@ describe('P4 order, inventory and fulfillment workflow', () => {
     skuId = (await prisma.sku.findUniqueOrThrow({ where: { code: 'SKU-SP001' } })).id;
   });
 
-  it('receives stock, reserves and ships an approved order, invoices once, and accepts a bounded return', async () => {
+  it('receives stock, reserves and ships an approved order, and invoices once', async () => {
     const receipt = await request(app).post('/api/v1/purchase-receipts')
       .set('Authorization', `Bearer ${token}`)
       .send({ warehouseId, lines: [{ skuId, quantity: 3, unitCost: 320000 }] });
@@ -58,32 +58,19 @@ describe('P4 order, inventory and fulfillment workflow', () => {
     expect(retryDelivery.status).toBe(200);
     expect(await prisma.invoice.count({ where: { salesOrderId: order.id } })).toBe(1);
 
-    const returnResponse = await request(app).post('/api/v1/returns')
-      .set('Authorization', `Bearer ${token}`)
-      .send({
-        salesOrderId: order.id,
-        reason: 'Hàng lỗi',
-        items: [{ orderItemId: order.items[0].id, quantity: 1 }],
-      });
-    expect(returnResponse.status).toBe(201);
-    const returnId = returnResponse.body.data.id;
-
-    expect((await request(app).post(`/api/v1/returns/${returnId}/approve`).set('Authorization', `Bearer ${token}`)).status).toBe(200);
-    const returned = await request(app).post(`/api/v1/returns/${returnId}/receive`)
-      .set('Authorization', `Bearer ${token}`);
-    expect(returned.status).toBe(200);
-    expect(returned.body.data.status).toBe('RECEIVED');
-    expect(returned.body.data.debtCreditAmount).toBe(326400);
-
-    const duplicateReceive = await request(app).post(`/api/v1/returns/${returnId}/receive`)
-      .set('Authorization', `Bearer ${token}`);
-    expect(duplicateReceive.status).toBe(400);
-
     const inventory = await prisma.inventory.findUniqueOrThrow({ where: { warehouseId_skuId: { warehouseId, skuId } } });
-    expect(inventory.onHand).toBe(2);
+    expect(inventory.onHand).toBe(1);
     expect(inventory.reserved).toBe(0);
     const finalOrder = await prisma.salesOrder.findUniqueOrThrow({ where: { id: order.id } });
     expect(finalOrder.status).toBe('COMPLETED');
+  });
+
+  it('does not expose the retired return routes', async () => {
+    const path = '/api/v1/returns';
+    await request(app).get(path).auth(token, { type: 'bearer' }).expect(404);
+    for (const suffix of ['', '/old/approve', '/old/reject', '/old/receive']) {
+      await request(app).post(path + suffix).auth(token, { type: 'bearer' }).send({}).expect(404);
+    }
   });
 
   it('rolls back an over-stock approval and serializes repeated approval requests', async () => {

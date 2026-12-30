@@ -4,7 +4,7 @@ import { authenticate, requireAction, requireRoles } from '../../middleware/auth
 import { ForbiddenError } from '../../middleware/error.middleware.js';
 import { UserRole } from '../../config/constants.js';
 import { FulfillmentService } from './fulfillment.service.js';
-import { idSchema, listQuerySchema, orderSchema, receiptSchema, returnSchema, warehouseSchema } from './fulfillment.schema.js';
+import { idSchema, listQuerySchema, orderSchema, receiptSchema, warehouseSchema } from './fulfillment.schema.js';
 
 const router = Router();
 const asyncRoute: (handler: RequestHandler) => RequestHandler = (handler) => (req, res, next) => {
@@ -92,34 +92,6 @@ router.get('/shipments/:id', requireRoles(UserRole.ADMIN, UserRole.SALES, UserRo
 
 router.post('/shipments/:id/deliver', requireAction('shipments.deliver', UserRole.ADMIN, UserRole.WAREHOUSE), asyncRoute(async (req, res) => {
   res.json({ success: true, data: await FulfillmentService.deliverShipment(idFrom(req), req.user!.id) });
-}));
-
-router.get('/returns', requireRoles(UserRole.ADMIN, UserRole.SALES, UserRole.WAREHOUSE, UserRole.ACCOUNTANT, UserRole.DEALER), asyncRoute(async (req, res) => {
-  const query = parseList(req);
-  if (req.user!.role === UserRole.DEALER && !req.user!.dealerId) throw new ForbiddenError('Tài khoản đại lý chưa được liên kết hồ sơ');
-  const result = await FulfillmentService.listReturns(query, req.user!.role === UserRole.DEALER ? req.user!.dealerId! : undefined);
-  res.json({ success: true, data: result.items, pagination: result.pagination });
-}));
-
-router.post('/returns', requireAction('returns.write', UserRole.ADMIN, UserRole.SALES, UserRole.DEALER), asyncRoute(async (req, res) => {
-  const input = returnSchema.parse(req.body);
-  if (req.user!.role === UserRole.DEALER) {
-    const order = await FulfillmentService.getOrder(input.salesOrderId, req.user!.dealerId ?? '');
-    if (!order) throw new ForbiddenError();
-  }
-  res.status(201).json({ success: true, data: await FulfillmentService.createReturn(input, req.user!.id) });
-}));
-
-router.post('/returns/:id/approve', requireAction('returns.approve', UserRole.ADMIN, UserRole.SALES), asyncRoute(async (req, res) => {
-  res.json({ success: true, data: await FulfillmentService.approveReturn(idFrom(req), req.user!.id) });
-}));
-
-router.post('/returns/:id/reject', requireAction('returns.approve', UserRole.ADMIN, UserRole.SALES), asyncRoute(async (req, res) => {
-  res.json({ success: true, data: await FulfillmentService.rejectReturn(idFrom(req), req.user!.id) });
-}));
-
-router.post('/returns/:id/receive', requireAction('returns.receive', UserRole.ADMIN, UserRole.WAREHOUSE), asyncRoute(async (req, res) => {
-  res.json({ success: true, data: await FulfillmentService.receiveReturn(idFrom(req), req.user!.id) });
 }));
 
 export default router;
