@@ -98,7 +98,7 @@ export function requireAction(key: string, ...defaults: string[]) {
   };
 }
 
-export const generateToken = (user: AuthUser): string => {
+export const generateToken = (user: Omit<AuthUser, 'permissions'>): string => {
   return jwt.sign(
     {
       id: user.id,
