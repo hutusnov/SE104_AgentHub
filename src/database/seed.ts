@@ -92,18 +92,26 @@ async function main() {
 
   // 4. Seed Category, Products, SKUs (5 mặt hàng, 3 đơn vị tính theo QĐ2)
   console.log('Seeding Category, Products & SKUs (QĐ2)...');
-  const category = await prisma.category.upsert({
-    where: { code: 'CAT-DIENGD' },
-    update: { name: 'Thiết bị điện gia dụng' },
-    create: { code: 'CAT-DIENGD', name: 'Thiết bị điện gia dụng' },
-  });
+  const categories = [
+    { code: 'CAT-LAMMAT', name: 'Thiết bị làm mát' },
+    { code: 'CAT-BEP', name: 'Thiết bị nhà bếp' },
+    { code: 'CAT-CHIEUSANG', name: 'Thiết bị chiếu sáng' },
+    { code: 'CAT-DIENGD', name: 'Thiết bị điện dân dụng' },
+  ];
+  const categoryIds = new Map<string, string>();
+  for (const category of categories) {
+    const row = await prisma.category.upsert({
+      where: { code: category.code }, create: category, update: {},
+    });
+    categoryIds.set(row.code, row.id);
+  }
 
   const productData = [
-    { code: 'SP001', name: 'Quạt đứng điện cơ', importPrice: 300000, unit: 'Cái' },
-    { code: 'SP002', name: 'Nồi cơm điện tử', importPrice: 800000, unit: 'Cái' },
-    { code: 'SP003', name: 'Bóng đèn LED 20W', importPrice: 50000, unit: 'Hộp' },
-    { code: 'SP004', name: 'Ổ cắm điện đa năng', importPrice: 120000, unit: 'Hộp' },
-    { code: 'SP005', name: 'Bình đun siêu tốc', importPrice: 250000, unit: 'Thùng' },
+    { code: 'SP001', category: 'CAT-LAMMAT', name: 'Quạt đứng điện cơ', importPrice: 300000, unit: 'Cái' },
+    { code: 'SP002', category: 'CAT-BEP', name: 'Nồi cơm điện tử', importPrice: 800000, unit: 'Cái' },
+    { code: 'SP003', category: 'CAT-CHIEUSANG', name: 'Bóng đèn LED 20W', importPrice: 50000, unit: 'Hộp' },
+    { code: 'SP004', category: 'CAT-DIENGD', name: 'Ổ cắm điện đa năng', importPrice: 120000, unit: 'Hộp' },
+    { code: 'SP005', category: 'CAT-BEP', name: 'Bình đun siêu tốc', importPrice: 250000, unit: 'Thùng' },
   ];
 
   for (const [code, name] of [['CAI', 'Cái'], ['HOP', 'Hộp'], ['THUNG', 'Thùng']]) {
@@ -111,10 +119,12 @@ async function main() {
   }
 
   for (const p of productData) {
+    const categoryId = categoryIds.get(p.category);
+    if (!categoryId) throw new Error('Unknown category: ' + p.category);
     const product = await prisma.product.upsert({
       where: { code: p.code },
-      update: { name: p.name, categoryId: category.id },
-      create: { code: p.code, name: p.name, categoryId: category.id },
+      update: { name: p.name },
+      create: { code: p.code, name: p.name, categoryId },
     });
 
     const sku = await prisma.sku.upsert({

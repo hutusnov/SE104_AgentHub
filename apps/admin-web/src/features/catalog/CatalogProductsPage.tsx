@@ -9,7 +9,8 @@ import { Input, Select } from '@/components/ui/Fields';
 import { Overlay } from '@/components/ui/Overlay';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/api/errors';
-import type { CatalogProduct } from '@/lib/api/types';
+import { CategoryEditor } from './CategoryEditor';
+import type { CatalogCategory, CatalogProduct } from '@/lib/api/types';
 import { useCatalogProducts, useCatalogUnits, useCategories, useSaveCatalogProduct, useToggleProductActive } from './api';
 
 export default function CatalogProductsPage() {
@@ -18,11 +19,19 @@ export default function CatalogProductsPage() {
   const [includeInactive, setIncludeInactive] = useState(false);
   const [editing, setEditing] = useState<CatalogProduct | 'new' | null>(null);
   const { data, isLoading, error } = useCatalogProducts(includeInactive);
+  const categories = useCategories();
+  const [manage, setManage] = useState(false);
+  const [draft, setDraft] = useState<CatalogCategory | 'new' | null>(null);
+  const names = new Map(categories.data?.map(c => [c.id, c.name]));
   const writable = allowed(user, 'catalog.write');
 
   const columns: Column<CatalogProduct>[] = [
     { key: 'code', header: 'Mã', cell: (p) => <span className="font-mono text-xs font-semibold">{p.code}</span> },
     { key: 'name', header: 'Tên mặt hàng', cell: (p) => <span className="font-medium">{p.name}</span> },
+    {
+      key: 'category', header: 'Danh mục',
+      cell: p => names.get(p.categoryId ?? '') ?? (categories.isLoading ? 'Đang tải…' : '—'),
+    },
     {
       key: 'status', header: 'Trạng thái',
       cell: (p) => <Badge tone={p.isActive ? 'success' : 'neutral'}>{p.isActive ? 'Hoạt động' : 'Vô hiệu'}</Badge>,
@@ -44,15 +53,31 @@ export default function CatalogProductsPage() {
         title="Mặt hàng"
         description="QĐ2 – Danh mục mặt hàng (sản phẩm). SKU và đơn giá quản lý riêng qua kho."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <label className="flex cursor-pointer items-center gap-2 text-sm text-muted">
               <input type="checkbox" checked={includeInactive} onChange={(e) => setIncludeInactive(e.target.checked)} />
               Hiện vô hiệu
             </label>
+            {writable && <Button variant="secondary" onClick={() => setManage(true)}>Quản lý danh mục</Button>}
             {writable && <Button icon={<Plus className="size-4" />} onClick={() => setEditing('new')}>Thêm mặt hàng</Button>}
           </div>
         }
       />
+      {categories.isError && <Button variant="secondary" onClick={() => categories.refetch()}>Tải lại danh mục</Button>}
+      {manage && <Overlay open title="Quản lý danh mục" onClose={() => { setManage(false); setDraft(null); }}>
+        {draft ? <CategoryEditor category={draft === 'new' ? undefined : draft}
+          onCancel={() => setDraft(null)} onSaved={() => setDraft(null)} /> :
+          <div className="space-y-3">
+            <Button icon={<Plus className="size-4" />} onClick={() => setDraft('new')}>Thêm danh mục</Button>
+            {categories.isError && <p role="alert">{errorMessage(categories.error)}</p>}
+            {categories.isLoading && <p>Đang tải danh mục…</p>}
+            {categories.data?.length === 0 && <p>Chưa có danh mục.</p>}
+            {categories.data?.map(c => <div key={c.id} className="flex items-center justify-between gap-3 border-b border-line py-2">
+              <div className="min-w-0 break-words"><p className="font-medium">{c.name}</p><p className="text-sm text-muted">{c.code}</p></div>
+              <Button size="sm" variant="secondary" onClick={() => setDraft(c)}>Sửa</Button>
+            </div>)}
+          </div>}
+      </Overlay>}
       <Card>
         {error ? <p className="p-6 text-sm text-danger">{errorMessage(error)}</p> :
           <DataTable columns={columns} rows={data?.items} loading={isLoading} rowKey={(p) => p.id} emptyTitle="Chưa có mặt hàng" />}
@@ -81,6 +106,7 @@ function ProductForm({ product, onClose }: { product?: CatalogProduct; onClose: 
   const toast = useToast();
   const save = useSaveCatalogProduct(product?.id);
   const { data: categories } = useCategories();
+  const [adding, setAdding] = useState(false);
   const { data: unitsData } = useCatalogUnits(false);
   const [code, setCode] = useState(product?.code ?? '');
   const [name, setName] = useState(product?.name ?? '');
@@ -89,7 +115,7 @@ function ProductForm({ product, onClose }: { product?: CatalogProduct; onClose: 
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!product && !categoryId && categories?.length) {
+    if (!product && !categoryId && categories?.length === 1) {
       setCategoryId(categories[0].id);
     }
   }, [product, categoryId, categories]);
@@ -120,7 +146,7 @@ function ProductForm({ product, onClose }: { product?: CatalogProduct; onClose: 
       open
       onClose={onClose}
       title={product ? `Sửa: ${product.name}` : 'Thêm mặt hàng'}
-      footer={<><Button variant="secondary" onClick={onClose}>Hủy</Button><Button loading={save.isPending} onClick={submit}>Lưu</Button></>}
+      footer={<><Button variant="secondary" onClick={onClose}>Hủy</Button><Button disabled={adding} loading={save.isPending} onClick={submit}>Lưu</Button></>}
     >
       <div className="space-y-4">
         {err && <p role="alert" className="rounded-xl bg-danger-soft px-3 py-2.5 text-sm text-danger">{err}</p>}
@@ -130,6 +156,10 @@ function ProductForm({ product, onClose }: { product?: CatalogProduct; onClose: 
           <option value="">Chọn danh mục…</option>
           {categories?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </Select>
+        {adding ? <CategoryEditor onCancel={() => setAdding(false)} onSaved={c => {
+          setCategoryId(c.id);
+          setAdding(false);
+        }} /> : <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>+ Thêm danh mục</Button>}
         {!product && (
           <Select label="Đơn vị tính mặc định (tạo SKU)" required value={unit} onChange={(e) => setUnit(e.target.value)}>
             <option value="">Chọn đơn vị tính…</option>

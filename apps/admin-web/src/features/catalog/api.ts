@@ -31,8 +31,27 @@ export const useCategories = () =>
   useQuery({
     queryKey: ['categories'],
     staleTime: 5 * 60_000,
-    queryFn: async () => (await api.get<CatalogCategory[]>('/categories', { limit: 100 })).data,
+    queryFn: async () => {
+      const items: CatalogCategory[] = [];
+      for (let page = 1; ; page++) {
+        const result = await getPaged<CatalogCategory>('/categories', { page, limit: 100, sortBy: 'name' });
+        items.push(...result.items);
+        if (!result.items.length || page >= result.pagination.totalPages) return items;
+      }
+    },
   });
+
+export function useSaveCategory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...body }: { id?: string; code: string; name: string }) =>
+      (id ? await api.patch<CatalogCategory>(`/categories/${id}`, body)
+        : await api.post<CatalogCategory>('/categories', body)).data,
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['categories'] });
+    },
+  });
+}
 
 export function useSaveTier(id?: string) {
   const qc = useQueryClient();
