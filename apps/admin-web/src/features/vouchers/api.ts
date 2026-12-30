@@ -158,6 +158,63 @@ export const useCatalogUnits = (includeInactive = false) =>
     },
   });
 
+export const useReturns = (page: number) =>
+  useQuery({
+    queryKey: ['returns', page],
+    queryFn: async () => {
+      const res = await api.get<any[]>('/returns', { page, limit: 10 });
+      return { items: (res.data as any[]).map(mapReturn), pagination: res.pagination };
+    },
+    placeholderData: keepPreviousData,
+  });
+
+function mapReturn(r: any) {
+  const items = (r.items ?? []).map((i: any) => ({
+    id: i.id,
+    productName: i.sku?.product?.name ?? i.skuId ?? '',
+    unit: i.sku?.unit ?? '',
+    quantity: i.shippedQuantity ?? i.quantity ?? 0,
+    amount: (i.shippedQuantity ?? i.quantity ?? 0) * (i.sku?.price?.exportPrice ?? 0),
+  }));
+  return {
+    id: r.id,
+    returnNumber: r.returnNumber ?? r.id.slice(-8).toUpperCase(),
+    status: r.status as string,
+    createdAt: r.createdAt ?? '',
+    dealerName: r.salesOrder?.dealer?.name ?? '',
+    orderCode: r.salesOrder?.orderNumber ?? '',
+    items,
+  };
+}
+
+export function useApproveReturn() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.post(`/returns/${id}/approve`, {}),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['returns'] }),
+  });
+}
+
+export function useRejectReturn() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.post(`/returns/${id}/reject`, {}),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['returns'] }),
+  });
+}
+
+export function useReceiveReturn() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.post(`/returns/${id}/receive`, {}),
+    onSuccess: () => {
+      for (const k of ['returns', 'fulfillment-products', 'dealers']) {
+        qc.invalidateQueries({ queryKey: [k] });
+      }
+    },
+  });
+}
+
 export function useCreateSalesVoucher() {
   const qc = useQueryClient();
   return useMutation({
