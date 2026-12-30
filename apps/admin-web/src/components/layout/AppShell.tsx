@@ -31,6 +31,7 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
       { to: '/products', label: 'Hàng hóa & Tồn kho', hint: 'Inventory', icon: Boxes, feature: 'products' },
       { to: '/purchase-receipts', label: 'Phiếu nhập hàng', hint: 'Purchase · BM2', icon: FileDown, feature: 'purchase-receipts' },
       { to: '/sales-vouchers', label: 'Phiếu xuất hàng', hint: 'Sales · BM3', icon: FileUp, feature: 'sales-vouchers' },
+      { to: '/returns', label: 'Hoàn trả hàng', hint: 'Returns · BM6', icon: PackageSearch, feature: 'returns' },
     ],
   },
   {
