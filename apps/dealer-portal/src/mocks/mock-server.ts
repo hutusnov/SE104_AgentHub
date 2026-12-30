@@ -46,10 +46,8 @@ interface DealerState {
   orders: any[];
   invoices: any[];
   ledger: any[];
-  returns: any[];
   orderSeq: number;
   invoiceSeq: number;
-  returnSeq: number;
 }
 
 const state = new Map<string, DealerState>();
@@ -81,11 +79,7 @@ function initDealer(dealerId: string, _seed: typeof DEALER_DATA[0]): DealerState
     { id: uid('l'), transactionType: 'INVOICE', referenceCode: 'HD-2026-0031', debitAmount: 1_836_000, creditAmount: 0,         previousBalance: 1_000_000, currentBalance: 2_836_000, notes: null, createdAt: daysAgo(18) },
   ];
 
-  const returns: any[] = [
-    { id: `${dealerId}-r1`, returnNumber: 'TH-2026-0003', salesOrderId: `${dealerId}-o3`, orderNumber: 'DH-2026-0038', status: 'COMPLETED', reason: 'Hàng bị hỏng khi vận chuyển', debtCreditAmount: 170_000, createdAt: daysAgo(9) },
-  ];
-
-  return { currentDebt: initDebt, orders, invoices, ledger, returns, orderSeq: 42, invoiceSeq: 42, returnSeq: 3 };
+  return { currentDebt: initDebt, orders, invoices, ledger, orderSeq: 42, invoiceSeq: 42 };
 }
 
 DEALER_DATA.forEach((d) => { state.set(d.id, initDealer(d.id, d)); });
@@ -247,28 +241,6 @@ on('GET', '/invoices', (c) => {
   if (c.query.status) list = list.filter((i) => i.status === c.query.status);
   const { items, pagination } = paginate(list, c.query);
   return ok(items, { pagination });
-});
-
-/* Returns */
-on('GET', '/returns', (c) => {
-  if (!c.user) return fail(401, 'UNAUTHORIZED', 'Unauthorized');
-  const st = state.get(c.user.dealerId!)!;
-  const { items, pagination } = paginate([...st.returns].reverse(), c.query);
-  return ok(items, { pagination });
-});
-
-on('POST', '/returns', (c) => {
-  if (!c.user) return fail(401, 'UNAUTHORIZED', 'Unauthorized');
-  const dealerId = c.user.dealerId!;
-  const st = state.get(dealerId)!;
-  const { salesOrderId, reason } = c.body ?? {};
-  if (!salesOrderId || !reason?.trim()) return fail(400, 'VALIDATION_ERROR', 'Vui lòng chọn đơn hàng và nhập lý do');
-  const order = st.orders.find((o) => o.id === salesOrderId);
-  if (!order) return fail(404, 'NOT_FOUND', 'Không tìm thấy đơn hàng');
-  st.returnSeq += 1;
-  const ret = { id: uid('r'), returnNumber: `TH-2026-${String(st.returnSeq).padStart(4, '0')}`, salesOrderId, orderNumber: order.orderNumber, status: 'REQUESTED', reason, debtCreditAmount: 0, createdAt: new Date().toISOString() };
-  st.returns.push(ret);
-  return ok(ret, { message: 'Yêu cầu trả hàng đã được ghi nhận.' }, 201);
 });
 
 /* ---------- Entry ---------- */

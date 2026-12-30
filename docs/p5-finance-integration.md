@@ -31,7 +31,7 @@ Việc xác nhận giao của P4 và tạo hóa đơn diễn ra theo các bướ
 
 ## Phiếu thu và công nợ
 
-Trong `PaymentService.createPayment`, transaction khóa `Dealer` bằng `SELECT ... FOR UPDATE`, đọc lại số nợ sau khi khóa và từ chối thu vượt nợ theo QĐ5. Phiếu thu, phân bổ FIFO, số dư đại lý và dòng sổ được ghi trong transaction đó. Khóa này cũng phối hợp với luồng tạo hóa đơn và nhận hàng trả của P4 khi chúng khóa cùng đại lý. Số dư hóa đơn sau phân bổ được trừ từ `remainingAmount`, để không khôi phục phần đã cấn trừ do trả hàng.
+Trong `PaymentService.createPayment`, transaction khóa `Dealer` bằng `SELECT ... FOR UPDATE`, đọc lại số nợ sau khi khóa và từ chối thu vượt nợ theo QĐ5. Phiếu thu, phân bổ FIFO, số dư đại lý và dòng sổ được ghi trong transaction đó. Khóa này cũng phối hợp với luồng tạo hóa đơn khi chúng khóa cùng đại lý. Số dư hóa đơn sau phân bổ được trừ từ `remainingAmount`, để không khôi phục phần đã cấn trừ do trả hàng.
 
 Điều chỉnh nợ thủ công và service hoàn nợ cũ là các đường ghi khác; chưa nên coi khóa BM5 là bảo đảm cho mọi kiểu ghi đồng thời. Mã phiếu thu/hóa đơn hiện sinh dựa vào số bản ghi theo ngày và có unique constraint; chưa có cơ chế idempotency chung cho `POST /payments`.
 
@@ -39,7 +39,7 @@ Trong `PaymentService.createPayment`, transaction khóa `Dealer` bằng `SELECT 
 
 BM6.1 và BM6.2 dùng giờ Việt Nam cố định UTC+7. Kỳ được tính từ 00:00 ngày đầu tháng (bao gồm) đến 00:00 ngày đầu tháng sau (không bao gồm). Ví dụ tháng 1/2027 có ranh giới UTC từ `2026-12-31T17:00:00Z` đến trước `2027-01-31T17:00:00Z`. BM6.2 lấy nợ đầu trước cùng ranh giới đó.
 
-BM6.1 hiện tổng hợp từ `Invoice.totalAmount`, không tự trừ giá trị hàng trả; BM6.2 tổng hợp từ `DebtLedger`. Các chức năng này cần đối soát với chứng từ và yêu cầu báo cáo của nhóm trước nghiệm thu. `src/database/seed.ts` là dữ liệu demo, có thể xóa giao dịch tài chính và đặt lại số nợ khi chạy lại: chỉ dùng database demo riêng.
+BM6.1 hiện tổng hợp từ `Invoice.totalAmount`; BM6.2 tổng hợp từ `DebtLedger`. Các chức năng này cần đối soát với chứng từ và yêu cầu báo cáo của nhóm trước nghiệm thu. `src/database/seed.ts` là dữ liệu demo, có thể xóa giao dịch tài chính và đặt lại số nợ khi chạy lại: chỉ dùng database demo riêng.
 
 ## API chính
 
@@ -61,7 +61,7 @@ Các route công nợ/tài chính hiện vẫn cần rà soát phân quyền và
 
 - P1/P2 dùng API tài chính để xem hóa đơn, công nợ, thu tiền và báo cáo. P2 có trường khai báo tiền trả ngay trên phiếu xuất; P1 tạo đơn với tiền trả ngay bằng 0.
 - P3 cung cấp đại lý, loại, giá và danh mục. SKU/Inventory/Pricing là mô hình mở rộng của repository, không mặc nhiên ánh xạ một-một lược đồ 13 bảng trong báo cáo nhóm.
-- P4 tự kiểm tra QĐ3 trong transaction duyệt và giữ hàng; xác nhận giao gọi `processShipmentDeliveryToInvoice`. P4 xử lý nhận hàng trả trực tiếp trong transaction riêng, gồm tồn kho, hóa đơn và sổ nợ.
+- P4 tự kiểm tra QĐ3 trong transaction duyệt và giữ hàng; xác nhận giao gọi `processShipmentDeliveryToInvoice`.
 - Khuyến mãi đã có API cấu hình/tra cứu; áp dụng giảm giá cho đơn và kết hợp với QĐ3 còn thuộc phần tích hợp P4, chưa được thực hiện ở P5.
 - Schema hiện giữ metadata lần cập nhật gần nhất thay cho `BusinessRuleHistory`/`AuditLog`. Migration cũ chỉ chuyển metadata gần nhất sang thực thể trước khi bỏ bảng; cần backup và đối soát nếu cần giữ toàn bộ lịch sử cũ.
 - Số phiếu, snapshot tên mặt hàng trên chứng từ và dữ liệu khởi tạo theo BM2/BM3/Chương 4 còn cần rà soát theo báo cáo nhóm; không dùng seed demo làm bằng chứng nghiệm thu dữ liệu chuẩn.

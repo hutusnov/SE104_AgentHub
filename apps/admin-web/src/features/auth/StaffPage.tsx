@@ -37,7 +37,7 @@ export default function StaffPage() {
   function choose(person?: Staff) {
     setEditing(person);
     setRole(person?.role ?? 'SALES');
-    setCustom(person?.permissions ?? undefined);
+    setCustom(person?.permissions?.filter(key => options.some(o => o.key === key)));
     setMessage('');
   }
 

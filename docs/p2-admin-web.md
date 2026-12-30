@@ -141,7 +141,7 @@ Backend trả `RULE_VIOLATION_QD3` khi vượt hạn mức nợ, `INSUFFICIENT_S
 
 ## Phần tiếp theo
 
-- Nối P2 client với API P4; thêm thao tác duyệt/hủy đơn, xuất/giao hàng và các màn hình xử lý trả hàng.
+- Nối P2 client với API P4; thêm thao tác duyệt/hủy đơn, xuất/giao hàng.
 - Viết test component cho form BM1, BM5 và các trạng thái lỗi nghiệp vụ.
 - Kiểm tra responsive trên màn hình tablet (768–1024px) cho DataTable và form drawer.
 - Đảm bảo CI chạy được `npm run lint` và `npm test` trước khi build frontend.

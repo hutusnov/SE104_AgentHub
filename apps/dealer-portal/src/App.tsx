@@ -13,7 +13,6 @@ const NewOrderPage    = lazy(() => import('@/features/orders/NewOrderPage'));
 const OrderDetailPage = lazy(() => import('@/features/orders/OrderDetailPage'));
 const InvoicesPage    = lazy(() => import('@/features/invoices/InvoicesPage'));
 const DebtPage        = lazy(() => import('@/features/debt/DebtPage'));
-const ReturnsPage     = lazy(() => import('@/features/returns/ReturnsPage'));
 const NotFoundPage    = lazy(() => import('@/features/NotFoundPage'));
 
 export default function App() {
@@ -31,7 +30,6 @@ export default function App() {
             <Route path="orders/:id" element={<OrderDetailPage />} />
             <Route path="invoices"  element={<InvoicesPage />} />
             <Route path="debt"      element={<DebtPage />} />
-            <Route path="returns"   element={<ReturnsPage />} />
             <Route path="*"         element={<NotFoundPage />} />
           </Route>
         </Route>

@@ -23,7 +23,7 @@ Xây dựng hệ thống quản lý đại lý có khả năng:
 
 | Nhóm            | Chức năng                                                                                                                | Yêu cầu liên quan  |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------ |
-| Đại lý          | Đăng nhập, xem hồ sơ, xem sản phẩm, xem bảng giá, theo dõi đơn hàng, giao hàng, hóa đơn và công nợ, gửi yêu cầu trả hàng | BM1, BM3, BM4, BM5 |
+| Đại lý          | Đăng nhập, xem hồ sơ, xem sản phẩm, xem bảng giá, theo dõi đơn hàng, giao hàng, hóa đơn và công nợ | BM1, BM3, BM4, BM5 |
 | Nội bộ          | Quản lý đại lý, sản phẩm, bảng giá, đơn hàng, kho, giao hàng, thanh toán, công nợ và báo cáo                             | BM1–BM6, QĐ1–QĐ7   |
 | Thương mại      | Dealer, DealerTier, Product, SKU, Category, Pricing, Promotion                                                           | QĐ1, QĐ2, QĐ3      |
 | Đơn hàng và kho | SalesOrder, OrderItem, phê duyệt, Inventory, Warehouse, StockReservation, Shipment, Return                               | BM2, BM3           |
@@ -57,7 +57,7 @@ Các phép tính tiền phải dùng kiểu số nguyên theo đơn vị đồng
 1. Dealer Portal: giao diện dành cho đại lý.
 2. Internal/Admin Frontend: giao diện dành cho Admin, Sales, Warehouse và Accountant.
 3. Commercial Backend: quản lý dữ liệu đại lý, sản phẩm, SKU, danh mục, giá và khuyến mãi.
-4. Order & Fulfillment Backend: quản lý đơn hàng, phê duyệt, kho, giữ hàng, giao hàng và trả hàng.
+4. Order & Fulfillment Backend: quản lý đơn hàng, phê duyệt, kho, giữ hàng, giao hàng.
 5. Finance Backend: quản lý hóa đơn, thanh toán, công nợ, hạn mức và báo cáo.
 6. Database: lưu trữ dữ liệu giao dịch, dữ liệu danh mục và lịch sử cấu hình.
 
@@ -124,7 +124,7 @@ Các phép tính tiền phải dùng kiểu số nguyên theo đơn vị đồng
 - Xây dựng màn hình hồ sơ đại lý theo BM1 và tra cứu thông tin theo BM4.
 - Xây dựng catalog sản phẩm, SKU, đơn vị tính, bảng giá và khuyến mãi.
 - Xây dựng quy trình đặt hàng, xem trạng thái duyệt, giao hàng và hóa đơn.
-- Xây dựng màn hình công nợ, lịch sử thanh toán và yêu cầu trả hàng.
+- Xây dựng màn hình công nợ, lịch sử thanh toán.
 - Xử lý trạng thái loading, empty, validation, lỗi API và quyền truy cập.
 - Viết test component và test luồng người dùng cho các quy trình chính.
 
@@ -179,7 +179,7 @@ Các phép tính tiền phải dùng kiểu số nguyên theo đơn vị đồng
 - Xây dựng phiếu xuất hàng BM3, lấy giá xuất từ bảng giá, kiểm tra tồn kho và hạn mức nợ.
 - Thiết kế workflow trạng thái: nháp, chờ duyệt, đã duyệt, đang xử lý, đã giao, hoàn tất, hủy.
 - Đảm bảo giữ hàng và trừ tồn kho không xảy ra trùng khi có nhiều yêu cầu đồng thời.
-- Cung cấp API cho đặt hàng, duyệt đơn, giao hàng và trả hàng.
+- Cung cấp API cho đặt hàng, duyệt đơn, giao hàng.
 - Viết test workflow, test cạnh tranh tồn kho và integration test với P3, P5.
 
 **Bàn giao:** migration, API, state machine đơn hàng, tài liệu workflow, test và dữ liệu kiểm thử.
@@ -211,7 +211,7 @@ Các phép tính tiền phải dùng kiểu số nguyên theo đơn vị đồng
 | Danh mục         | `GET/POST/PATCH /products`, `/skus`, `/categories`, `/pricing`               | P1, P2          |
 | Nhập hàng        | `POST /purchase-receipts`, `GET /purchase-receipts/{id}`                     | P2, P4          |
 | Đơn hàng         | `POST /sales-orders`, `GET /sales-orders`, `POST /sales-orders/{id}/approve` | P1, P2, P4      |
-| Kho và giao hàng | `GET /inventory`, `POST /shipments`, `POST /returns`                         | P2, P4          |
+| Kho và giao hàng | `GET /inventory`, `POST /shipments`                         | P2, P4          |
 | Tài chính        | `POST /payments`, `GET /dealers/{id}/debt`, `GET /invoices`                  | P1, P2, P5      |
 | Báo cáo          | `GET /reports/sales`, `GET /reports/debt`                                    | P2, P5          |
 | Cấu hình         | `GET/PATCH /business-rules`                                                  | P2, P3, P4, P5  |
@@ -250,7 +250,7 @@ API contract phải thống nhất trước khi frontend tích hợp, gồm sche
 ### Giai đoạn 3: Xuất hàng, đơn hàng và giao hàng
 
 - P1 hoàn thành đặt hàng và theo dõi trạng thái.
-- P2 hoàn thành BM3, duyệt đơn, giao hàng và trả hàng.
+- P2 hoàn thành BM3, duyệt đơn, giao hàng.
 - P4 hoàn thành workflow đơn hàng, giữ hàng và shipment.
 - P3 cung cấp giá theo QĐ3; P5 kiểm tra hạn mức nợ và tích hợp dữ liệu tài chính.
 

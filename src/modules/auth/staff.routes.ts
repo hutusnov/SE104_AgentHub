@@ -23,9 +23,6 @@ const definitions = {
   'invoices.write': ['Lập hóa đơn độc lập qua API', finance],
   'reports.sales': ['Xem báo cáo doanh số', finance],
   'reports.debt': ['Xem báo cáo công nợ', ['ACCOUNTANT']],
-  'returns.write': ['Tạo yêu cầu trả hàng qua API', sales],
-  'returns.approve': ['Duyệt hoặc từ chối trả hàng qua API', sales],
-  'returns.receive': ['Nhận hàng trả qua API', warehouse],
   'commercial.write': ['Sửa danh mục thương mại qua API', sales],
 } satisfies Record<string, [string, string[]]>;
 const options = Object.entries(definitions).map(([key, [label, defaults]]) => ({ key, label, defaults }));

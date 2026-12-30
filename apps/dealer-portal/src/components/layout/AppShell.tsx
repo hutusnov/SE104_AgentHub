@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
-  ClipboardList, FlaskConical, LayoutDashboard, LogOut, Menu, Moon, PackageSearch, RotateCcw, ShoppingCart, Sun, User, Wallet, X,
+  ClipboardList, FlaskConical, LayoutDashboard, LogOut, Menu, Moon, PackageSearch, ShoppingCart, Sun, User, Wallet, X,
 } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
 import { API_MODE } from '@/lib/api/client';
@@ -32,7 +32,6 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
     items: [
       { to: '/invoices', label: 'Hóa đơn',        hint: 'Invoices',         icon: ClipboardList },
       { to: '/debt',     label: 'Công nợ',         hint: 'Debt · BM5',       icon: Wallet },
-      { to: '/returns',  label: 'Yêu cầu trả hàng', hint: 'Returns',         icon: RotateCcw },
     ],
   },
 ];

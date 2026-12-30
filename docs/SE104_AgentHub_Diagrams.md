@@ -36,7 +36,7 @@ flowchart TD
     A --> A1[Tiếp nhận] & A2[Tra cứu và cập nhật]
     B --> B1[Mặt hàng và SKU] & B2[Đơn vị tính] & B3[Giá và khuyến mãi]
     C --> C1[Nhập kho] & C2[Tồn kho] & C3[Xuất kho]
-    D --> D1[Tạo và duyệt đơn] & D2[Giao hàng] & D3[Trả hàng]
+    D --> D1[Tạo và duyệt đơn] & D2[Giao hàng]
     E --> E1[Hóa đơn] & E2[Phiếu thu] & E3[Công nợ] & E4[Báo cáo tháng]
     F --> F1[Xác thực và phân quyền] & F2[Thay đổi quy định]
 ```
@@ -62,15 +62,12 @@ flowchart LR
         R2([Báo cáo công nợ])
         RU([Thay đổi quy định])
         V([Xem đơn, hóa đơn, nợ của mình])
-        RE([Yêu cầu trả hàng])
-        RA([Duyệt hoặc từ chối trả hàng])
-        RR([Nhận hàng trả])
     end
     AD --- RU
-    SA --- U & O & AP & R1 & RA
-    WH --- W & S & RR
+    SA --- U & O & AP & R1
+    WH --- W & S
     AC --- P & R1 & R2
-    DE --- O & V & RE
+    DE --- O & V
     AD & SA & WH & AC & DE --- L
 ```
 Admin có toàn quyền theo requireRoles; đường nối Admin chỉ minh họa chức năng riêng. Dealer bị giới hạn dữ liệu theo dealerId ở các API liên quan. Nguồn: auth.middleware.ts, fulfillment.routes.ts, dealer.routes.ts, payment.routes.ts, report.routes.ts, business-rules.routes.ts.
@@ -430,7 +427,7 @@ flowchart TD
 ```
 Nguồn: payment.routes.ts, payment.service.ts.
 
-## 12. Nhập kho và trả hàng (activity)
+## 12. Nhập kho (activity)
 ```mermaid
 flowchart LR
     subgraph R["Nhập kho"]
@@ -439,18 +436,6 @@ flowchart LR
         R3 --> R4[Tăng Inventory.onHand]
         R4 --> R5[Ghi RECEIPT movement]
         R5 --> R6[Đóng giá cũ, tạo giá mới theo QĐ3]
-    end
-    subgraph T["Trả hàng"]
-        T1[Đại lý yêu cầu trả] --> T2[Kiểm tra đơn đã xuất và số lượng]
-        T2 --> T3{Sales duyệt?}
-        T3 -->|Không| T4[REJECTED]
-        T3 -->|Có| T5[APPROVED]
-        T5 --> T6{Thủ kho nhận và đủ số dư để cấn trừ?}
-        T6 -->|Không| T7[Trả lỗi]
-        T6 -->|Có| T8[Giảm Invoice.remainingAmount và nợ]
-        T8 --> T9[Ghi DebtLedger RETURN]
-        T9 --> T10[Tăng tồn kho, ghi RETURN movement]
-        T10 --> T11[RECEIVED]
     end
 ```
 Nguồn: fulfillment.service.ts.
