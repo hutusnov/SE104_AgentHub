@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, ArrowRight, History, Lock, Pencil } from 'lucide-react';
+import { ArrowRight, History, Lock, Pencil } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
 import { allowed } from '@/auth/permissions';
 import { Button } from '@/components/ui/Button';
@@ -30,18 +30,10 @@ function fieldsFor(rule: BusinessRule): FieldDef[] {
   switch (rule.code) {
     case 'QD1':
       return [
-        { key: 'maxDealerTypes', label: 'Số loại đại lý tối đa' },
-        { key: 'totalDistricts', label: 'Số quận', readOnly: true },
         { key: 'maxDealersPerDistrict', label: 'Số đại lý tối đa mỗi quận' },
-      ];
-    case 'QD2':
-      return [
-        { key: 'maxProductCount', label: 'Số mặt hàng tối đa' },
-        { key: 'maxUnitCount', label: 'Số đơn vị tính tối đa' },
       ];
     case 'QD3':
       return [
-        ...Object.keys((rule.value.tierDebtLimits as Record<string, number>) ?? {}).map((t) => ({ key: `tier:${t}`, label: `Hạn mức nợ tối đa · ${t}`, suffix: '₫' })),
         { key: 'exportPriceRatio', label: 'Tỷ lệ đơn giá xuất / đơn giá nhập', suffix: '%', toUi: (v: number) => Math.round(v * 10000) / 100, fromUi: (v: number) => v / 100, decimals: true },
       ];
     default:
@@ -50,17 +42,16 @@ function fieldsFor(rule: BusinessRule): FieldDef[] {
 }
 
 const read = (rule: BusinessRule, f: FieldDef): number => {
-  const raw = f.key.startsWith('tier:') ? (rule.value.tierDebtLimits as Record<string, number>)[f.key.slice(5)] : (rule.value[f.key] as number);
+  const raw = (rule.value[f.key] as number);
   return f.toUi ? f.toUi(raw) : raw;
 };
 
-function build(rule: BusinessRule, fields: FieldDef[], draft: Record<string, string>): Value {
-  const next: Value = JSON.parse(JSON.stringify(rule.value));
+function build(fields: FieldDef[], draft: Record<string, string>): Value {
+  const next: Value = {};
   fields.forEach((f) => {
     const n = Number(draft[f.key]);
     const v = f.fromUi ? f.fromUi(n) : n;
-    if (f.key.startsWith('tier:')) (next.tierDebtLimits as Record<string, number>)[f.key.slice(5)] = v;
-    else next[f.key] = v;
+    next[f.key] = v;
   });
   return next;
 }
@@ -99,14 +90,14 @@ export default function RulesPage() {
 
   return (
     <>
-      <PageHeader title="Quy định" description="QĐ7 – Giá trị quy định lưu trong cơ sở dữ liệu; chỉ thông tin cập nhật gần nhất được lưu. Thay đổi có hiệu lực cho giao dịch lập sau thời điểm lưu." />
+      <PageHeader title="Tham số" description="QĐ7 – Giá trị quy định lưu trong cơ sở dữ liệu; chỉ thông tin cập nhật gần nhất được lưu. Thay đổi có hiệu lực cho giao dịch lập sau thời điểm lưu." />
       {!writable && (
         <p className="mb-5 flex items-center gap-2 rounded-xl bg-info-soft px-4 py-3 text-sm text-info"><Lock className="size-4" /> Chỉ vai trò Quản trị viên được thay đổi quy định.</p>
       )}
       {error && <p className="text-sm text-danger">{errorMessage(error)}</p>}
       <div className="grid gap-5 lg:grid-cols-2">
         {isLoading && [0, 1, 2, 3].map((i) => <Card key={i} className="p-5"><Skeleton className="h-32" /></Card>)}
-        {rules?.map((rule) => {
+        {rules?.filter(r => fieldsFor(r).length > 0).map((rule) => {
           const fields = fieldsFor(rule);
           return (
             <Card key={rule.id}>
@@ -162,7 +153,6 @@ function RuleEditor({ rule, onClose }: { rule: BusinessRule; onClose: () => void
   const [serverError, setServerError] = useState<string | null>(null);
   const errs = validate(editableFields, draft);
   const changed = editableFields.filter((f) => Number(draft[f.key]) !== read(rule, f));
-  const lowered = changed.filter((f) => f.key.startsWith('tier:') && Number(draft[f.key]) < read(rule, f));
   const readOnlyFields = fields.filter((f) => f.readOnly);
 
   const save = async () => {
@@ -170,9 +160,9 @@ function RuleEditor({ rule, onClose }: { rule: BusinessRule; onClose: () => void
     try {
       await update.mutateAsync({
         code: rule.code,
-        value: build(rule, editableFields, draft),
+        value: build(editableFields, draft),
         changeReason: reason.trim() || undefined,
-        confirmDebtLimitReduction: lowered.length > 0,
+
       });
       toast.success('Cập nhật quy định thành công. Giao dịch lập sau thời điểm này áp dụng giá trị mới.');
       onClose();
@@ -233,12 +223,6 @@ function RuleEditor({ rule, onClose }: { rule: BusinessRule; onClose: () => void
               </li>
             ))}
           </ul>
-          {lowered.length > 0 && (
-            <p className="flex gap-2 rounded-xl bg-warning-soft px-3 py-2.5 text-sm text-warning">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-              Giảm hạn mức nợ: các đại lý đang nợ vượt mức mới sẽ không thể lập phiếu xuất cho đến khi giảm nợ dưới hạn mức.
-            </p>
-          )}
           <p className="text-xs text-muted">Giá trị mới có hiệu lực từ thời điểm lưu. Giao dịch đã lưu giữ nguyên giá trị đã áp dụng.</p>
         </div>
       )}

@@ -14,7 +14,7 @@ describe('P3 catalog, QD2 and versioned pricing', () => {
   let productId: string;
   let unitId: string;
   let skuId: string;
-  let originalQd2: string;
+
   const unitName = 'Đơn vị kiểm thử P3';
   const post = (path: string, body: object, token = sales) => request(app)
     .post(`/api/v1/${path}`).set('Authorization', `Bearer ${token}`).send(body);
@@ -24,7 +24,7 @@ describe('P3 catalog, QD2 and versioned pricing', () => {
     actorId = actor.id;
     sales = generateToken(actor);
     dealer = generateToken(await prisma.user.findUniqueOrThrow({ where: { email: 'dealer1@agenthub.vn' } }));
-    originalQd2 = (await prisma.businessRule.findUniqueOrThrow({ where: { code: 'QD2' } })).value;
+
     categoryId = (await prisma.category.create({ data: { code: 'P3-TEST', name: 'P3 catalog test' } })).id;
   });
 
@@ -59,7 +59,7 @@ describe('P3 catalog, QD2 and versioned pricing', () => {
     if (productId) await prisma.product.delete({ where: { id: productId } });
     if (unitId) await prisma.unitOfMeasure.delete({ where: { id: unitId } });
     if (categoryId) await prisma.category.delete({ where: { id: categoryId } });
-    if (originalQd2) await prisma.businessRule.update({ where: { code: 'QD2' }, data: { value: originalQd2 } });
+
     await prisma.$disconnect();
   });
 
@@ -68,12 +68,9 @@ describe('P3 catalog, QD2 and versioned pricing', () => {
     expect((await post('categories', { code: 'FORBIDDEN', name: 'Forbidden' }, dealer)).status).toBe(403);
   });
 
-  it('enforces seeded QD2 capacities and accepts a valid increase', async () => {
+  it('grows QD2 catalogs without a configuration change', async () => {
     const product = { code: 'P3-PRODUCT', name: 'P3 test product', categoryId };
     const unit = { code: 'P3-UNIT', name: unitName };
-    expect((await post('products', product)).status).toBe(422);
-    expect((await post('units', unit)).status).toBe(422);
-    await BusinessRulesService.updateRuleConfig('QD2', { maxProductCount: 6, maxUnitCount: 4 }, actorId);
     const createdProduct = await post('products', product);
     expect(createdProduct.status).toBe(201);
     productId = createdProduct.body.data.id;
@@ -84,9 +81,7 @@ describe('P3 catalog, QD2 and versioned pricing', () => {
     expect(createdSku.status).toBe(201);
     skuId = createdSku.body.data.id;
     await expect(BusinessRulesService.updateRuleConfig('QD2', { maxProductCount: 5, maxUnitCount: 3 }, actorId))
-      .rejects.toThrow('Giới hạn mới thấp hơn số lượng đang có');
-    expect(JSON.parse((await prisma.businessRule.findUniqueOrThrow({ where: { code: 'QD2' } })).value))
-      .toEqual({ maxProductCount: 6, maxUnitCount: 4 });
+      .rejects.toThrow('Chỉ được thay đổi');
   });
 
   it('protects referenced units and rejects unsupported list fields', async () => {

@@ -6,6 +6,46 @@ import { DebtTransactionType, InvoiceStatus } from '../../../config/constants.js
 type CurrentActor = { id: string; role?: string | null };
 
 export class PaymentService {
+  static async cancel(id: string, actor: CurrentActor, reason: string) {
+    return prisma.$transaction(async tx => {
+      const ref = await tx.payment.findUnique({ where: { id } });
+      if (!ref) throw new NotFoundError('Phiếu thu', id);
+      await tx.$queryRaw`SELECT id FROM "Dealer" WHERE id = ${ref.dealerId} FOR UPDATE`;
+      const payment = await tx.payment.findUniqueOrThrow({ where: { id }, include: {
+        dealer: { include: { tier: true } }, allocations: { include: { invoice: true } },
+      } });
+      if (payment.cancelledAt) throw new ValidationError('Phiếu thu đã hủy');
+      const { dealer, dealerId, receiptNumber, amount } = payment;
+      const previousBalance = dealer.currentDebt;
+      const currentBalance = previousBalance + amount;
+      const committed = (await tx.salesOrder.aggregate({ where: {
+        dealerId, status: { in: ['APPROVED','PROCESSING','SHIPPED'] },
+      }, _sum: { remainingAmount: true } }))._sum.remainingAmount ?? 0;
+      if (currentBalance > 2147483647 || (committed && currentBalance + committed > dealer.tier.maxDebt))
+        throw new ValidationError('Hoàn tác vượt hạn mức đã cam kết. Cần đối soát đơn đang xử lý');
+      const entry = await tx.debtLedger.findFirst({ where: { dealerId, referenceType: 'PAYMENT', referenceId: id, creditAmount: amount } });
+      if (!entry) throw new ValidationError('Không tìm thấy bút toán thu tiền tương ứng');
+      for (const allocation of payment.allocations) {
+        const { invoice } = allocation;
+        const paidAmount = invoice.paidAmount - allocation.amount;
+        if (invoice.dealerId !== dealerId || invoice.status === 'CANCELLED' || paidAmount < 0)
+          throw new ValidationError('Phân bổ hóa đơn không còn hợp lệ');
+        await tx.invoice.update({ where: { id: invoice.id }, data: {
+          paidAmount, remainingAmount: { increment: allocation.amount },
+          status: paidAmount ? InvoiceStatus.PARTIALLY_PAID : InvoiceStatus.UNPAID,
+        } });
+      }
+      const now = new Date();
+      const audit = { lastUpdatedById: actor.id, lastUpdatedByRole: actor.role, lastUpdatedAt: now,
+        lastUpdateAction: 'CANCEL_PAYMENT', lastUpdateDetails: JSON.stringify({ receiptNumber, reason, previousBalance, currentBalance }) };
+      await tx.dealer.update({ where: { id: dealerId }, data: { currentDebt: currentBalance, ...audit } });
+      await tx.debtLedger.create({ data: { dealerId, transactionType: 'ADJUSTMENT', referenceType: 'PAYMENT_CANCEL',
+        referenceId: id, referenceCode: receiptNumber, previousBalance, currentBalance, debitAmount: amount,
+        notes: 'Hủy phiếu thu ' + receiptNumber + ' – ' + reason, createdAt: new Date(Math.max(+now, +payment.paymentDate)) } });
+      return tx.payment.update({ where: { id }, data: { cancelledAt: now, cancelReason: reason, ...audit } });
+    });
+  }
+
   /**
    * Tạo phiếu thu tiền (BM5) và kiểm tra quy định QĐ5 (Số tiền thu không vượt quá số nợ)
    */
@@ -67,7 +107,7 @@ export class PaymentService {
           dealerId: data.dealerId,
           status: { in: [InvoiceStatus.UNPAID, InvoiceStatus.PARTIALLY_PAID] },
         },
-        orderBy: { issueDate: 'asc' },
+        orderBy: [{ issueDate: 'asc' }, { id: 'asc' }],
       });
 
       let remainingPayment = data.amount;

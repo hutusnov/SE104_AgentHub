@@ -120,7 +120,11 @@ export class DealerService {
       if (input.tierId !== undefined && input.tierId !== existing.tierId) {
         await tx.$queryRaw`SELECT "id" FROM "DealerTier" WHERE "id" = ${input.tierId} FOR SHARE`;
         const tier = await tx.dealerTier.findUniqueOrThrow({ where: { id: input.tierId } });
-        if (existing.currentDebt > tier.maxDebt) {
+        const held = await tx.salesOrder.aggregate({
+          where: { dealerId: id, status: { in: ['APPROVED', 'PROCESSING', 'SHIPPED'] } },
+          _sum: { remainingAmount: true },
+        });
+        if (existing.currentDebt + (held._sum.remainingAmount ?? 0) > tier.maxDebt) {
           throw new BusinessRuleViolationError('QD3', 'Công nợ hiện tại vượt hạn mức của loại đại lý mới');
         }
       }

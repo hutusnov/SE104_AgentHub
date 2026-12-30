@@ -65,6 +65,9 @@ export default function PurchaseReceiptsPage() {
   };
 
   const columns: Column<PurchaseReceipt>[] = [
+    { key: 'cancel', header: 'Xử lý', cell: (r) => r.cancelledAt
+      ? <span className="text-danger" title={r.cancelReason ?? ''}>Đã hủy</span>
+      : writable ? <CancelVoucher path={`/purchase-receipts/${r.id}`} code={r.code} effect="Trừ tồn kho và khôi phục giá trước khi nhập." /> : 'Đã ghi nhận' },
     { key: 'code', header: 'Số phiếu', cell: (r) => <span className="font-mono text-xs font-semibold">{r.code}</span> },
     { key: 'date', header: 'Ngày nhập', cell: (r) => formatDate(r.date) },
     { key: 'warehouse', header: 'Kho', cell: (r) => <span className="text-muted">{r.warehouseName ?? r.warehouseId}</span> },
@@ -116,3 +119,5 @@ export default function PurchaseReceiptsPage() {
     </>
   );
 }
+
+import { CancelVoucher } from '../vouchers/CancelVoucher';

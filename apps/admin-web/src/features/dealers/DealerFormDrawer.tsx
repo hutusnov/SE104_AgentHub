@@ -90,6 +90,9 @@ export function DealerFormDrawer({ open, onClose, dealer }: { open: boolean; onC
         </div>
         <Select label="Loại đại lý" required error={errors.tierId?.message} {...register('tierId')}>
           <option value="">Chọn loại…</option>
+          {dealer && tiers && !tiers.some(item => item.id === dealer.tierId) && (
+            <option value={dealer.tierId}>{dealer.tier.name} (ngừng tiếp nhận)</option>
+          )}
           {tiers?.map((t) => (
             <option key={t.id} value={t.id}>
               {t.name}
@@ -98,6 +101,9 @@ export function DealerFormDrawer({ open, onClose, dealer }: { open: boolean; onC
         </Select>
         <Select label="Quận" required error={errors.districtId?.message} {...register('districtId')}>
           <option value="">Chọn quận…</option>
+          {dealer && districts && !districts.some(item => item.id === dealer.districtId) && (
+            <option value={dealer.districtId}>{dealer.district.name} (ngừng tiếp nhận)</option>
+          )}
           {districts?.map((d) => (
             <option key={d.id} value={d.id}>
               {d.name}

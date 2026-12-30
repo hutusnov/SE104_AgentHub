@@ -16,10 +16,10 @@ const InvoicesPage = lazy(() => import('@/features/payments/InvoicesPage'));
 const ReportsPage = lazy(() => import('@/features/reports/ReportsPage'));
 const StaffPage = lazy(() => import('@/features/auth/StaffPage'));
 const RulesPage = lazy(() => import('@/features/rules/RulesPage'));
+const DistrictsPage = lazy(() => import('@/features/catalog/DistrictsPage'));
 const DealerTiersPage = lazy(() => import('@/features/catalog/DealerTiersPage'));
 const CatalogProductsPage = lazy(() => import('@/features/catalog/CatalogProductsPage'));
 const UnitsPage = lazy(() => import('@/features/catalog/UnitsPage'));
-const ReturnsPage = lazy(() => import('@/features/vouchers/ReturnsPage'));
 const NotFoundPage = lazy(() => import('@/features/NotFoundPage'));
 
 export default function App() {
@@ -45,9 +45,6 @@ export default function App() {
             <Route element={<RequireFeature feature="sales-vouchers" />}>
               <Route path="sales-vouchers" element={<SalesVouchersPage />} />
             </Route>
-            <Route element={<RequireFeature feature="returns" />}>
-              <Route path="returns" element={<ReturnsPage />} />
-            </Route>
             <Route element={<RequireFeature feature="payments" />}>
               <Route path="payments" element={<PaymentsPage />} />
             </Route>
@@ -57,7 +54,7 @@ export default function App() {
             <Route element={<RequireFeature feature="reports" />}>
               <Route path="reports" element={<ReportsPage />} />
             </Route>
-            <Route element={<RequireFeature feature="staff" />}><Route path="staff" element={<StaffPage />} /></Route>
+            <Route element={<RequireFeature feature="staff" />}><Route path="catalog/districts" element={<DistrictsPage />} /><Route path="staff" element={<StaffPage />} /></Route>
             <Route element={<RequireFeature feature="rules" />}>
               <Route path="rules" element={<RulesPage />} />
             </Route>

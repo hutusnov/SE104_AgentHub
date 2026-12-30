@@ -154,33 +154,14 @@ describe('Integration Test: Finance & Integration API Endpoints', () => {
       .set('Authorization', `Bearer ${accountantToken}`);
 
     expect(res.status).toBe(200);
-    expect(res.body.data.length).toBeGreaterThanOrEqual(5);
+    expect(res.body.data.map((r: {code:string}) => r.code).sort()).toEqual(['QD1','QD3']);
   });
 
-  it('đồng bộ QĐ3 với DealerTier và yêu cầu xác nhận khi giảm hạn mức', async () => {
-    const [rulesRes, tiersRes] = await Promise.all([
-      request(app).get('/api/v1/business-rules').set('Authorization', `Bearer ${adminToken}`),
-      request(app).get('/api/v1/dealer-tiers').set('Authorization', `Bearer ${adminToken}`),
-    ]);
-    const qd3 = rulesRes.body.data.find((rule: { code: string }) => rule.code === 'QD3');
-    const targetTier = tiersRes.body.data.find((tier: { name: string }) => tier.name === 'Loại 2');
-    const limits = { ...qd3.value.tierDebtLimits, [targetTier.name]: targetTier.maxDebt - 1 };
-    const value = { ...qd3.value, tierDebtLimits: limits };
-
-    const unconfirmed = await request(app)
-      .patch('/api/v1/business-rules/QD3')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ value });
-    expect(unconfirmed.status).toBe(409);
-    expect(unconfirmed.body.code).toBe('DEBT_LIMIT_REDUCTION_CONFIRMATION_REQUIRED');
-
-    const confirmed = await request(app)
-      .patch('/api/v1/business-rules/QD3')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ value, confirmDebtLimitReduction: true, changeReason: 'Điều chỉnh thử nghiệm' });
-    expect(confirmed.status).toBe(200);
-    expect((await prisma.dealerTier.findUniqueOrThrow({ where: { id: targetTier.id } })).maxDebt).toBe(targetTier.maxDebt - 1);
-    expect(confirmed.body.data.lastUpdateAction).toBe('UPDATE_BUSINESS_RULE');
+  it('keeps the price ratio separate from credit limits', async () => {
+    const update = (value: object) => request(app).patch('/api/v1/business-rules/QD3')
+      .set('Authorization', `Bearer ${adminToken}`).send({ value });
+    expect((await update({ exportPriceRatio: 1.02, tierDebtLimits: {} })).status).toBe(400);
+    expect((await update({ exportPriceRatio: 1.02 })).status).toBe(200);
   });
 
 });

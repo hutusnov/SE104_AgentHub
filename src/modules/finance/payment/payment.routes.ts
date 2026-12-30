@@ -33,5 +33,16 @@ router.get(
   PaymentController.getPaymentById
 );
 
+import { PaymentService } from './payment.service.js';
+import { z } from 'zod';
+
+router.post('/:id/cancel', authenticate, requireAction('payments.write', UserRole.ADMIN, UserRole.ACCOUNTANT),
+  async (req, res, next) => {
+    try {
+      const reason = z.string().trim().min(1).max(500).parse(req.body?.reason);
+      res.json({ success: true, data: await PaymentService.cancel(req.params.id, req.user!, reason) });
+    } catch (error) { next(error); }
+  });
+
 export default router;
 

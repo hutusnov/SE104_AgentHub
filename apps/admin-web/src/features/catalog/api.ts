@@ -56,12 +56,12 @@ export function useSaveCategory() {
 export function useSaveTier(id?: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { name: string; maxDebt?: number; isActive?: boolean }) =>
-      (id ? await api.patch<DealerTier>(`/dealer-tiers/${id}`, input) : await api.post<DealerTier>('/dealer-tiers', input)).data,
+    mutationFn: async ({ reduce, ...input }: { name: string; maxDebt?: number; isActive?: boolean; reduce?: boolean }) =>
+      (id ? await api.patch<DealerTier>(`/dealer-tiers/${id}${reduce ? "?confirmReduction=true" : ""}`, input) : await api.post<DealerTier>('/dealer-tiers', input)).data,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['dealer-tiers'] });
       qc.invalidateQueries({ queryKey: ['tiers'] });
-      qc.invalidateQueries({ queryKey: ['rules'] });
+      qc.invalidateQueries();
     },
   });
 }
@@ -73,7 +73,7 @@ export function useToggleTierActive(id: string) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['dealer-tiers'] });
       qc.invalidateQueries({ queryKey: ['tiers'] });
-      qc.invalidateQueries({ queryKey: ['rules'] });
+      qc.invalidateQueries();
     },
   });
 }

@@ -37,17 +37,19 @@ export default function SalesVouchersPage() {
   const { data: warehouses } = useWarehouses();
   const { data: dealers } = useDealers({ limit: 100, sortBy: 'name', sortOrder: 'asc' });
   const { data: debt } = useDealerDebt(dealerId || undefined);
-  const create = useCreateSalesVoucher();
+  const [editId, setEditId] = useState<string>();
+  const create = useCreateSalesVoucher(editId);
   const approve = useApproveSalesOrder();
   const dispatch = useDispatchShipment();
   const deliver = useDeliverShipment();
   const writable = allowed(user, 'orders.write');
 
   const total = useMemo(() => lines.reduce((s, l) => s + lineAmount(l, products ?? [], 'sales'), 0), [lines, products]);
-  const newDebt = (debt?.currentDebt ?? 0) + total - (paidAmount ?? 0);
+  const newDebt = (debt?.currentDebt ?? 0) + (debt?.committed ?? 0) + total - (paidAmount ?? 0);
   const overLimit = !!debt && newDebt > debt.maxDebtAllowed;
 
   const open = (id = '') => {
+    setEditId(undefined);
     setDealerId(id);
     setWarehouseId('');
     setIssueDate(toDateInput());
@@ -79,7 +81,7 @@ export default function SalesVouchersPage() {
         issueDate: issueDate ? dateInputToIso(issueDate) : undefined,
         items: lines.map((l) => ({ skuId: l.skuId, quantity: l.quantity! })),
       });
-      toast.success(`Lập phiếu xuất ${v.code} thành công · trạng thái: ${v.status}`);
+      toast.success(`${editId ? 'Sửa' : 'Lập'} phiếu xuất ${v.code} thành công · trạng thái: ${v.status}`);
       setCreating(false);
     } catch (e) {
       setFormError(errorMessage(e));
@@ -107,6 +109,18 @@ export default function SalesVouchersPage() {
       key: 'actions', header: '', align: 'right',
       cell: (v) => (
         <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+          {v.status === 'PENDING_APPROVAL' && writable && (
+            <Button size="sm" variant="secondary" onClick={() => {
+              open(v.dealerId);
+              setEditId(v.id);
+              setWarehouseId(v.warehouseId ?? '');
+              setIssueDate(toDateInput(new Date(v.date)));
+              setPaidAmount(v.paid);
+              setLines(v.lines.map(l => ({ ...newLine(), skuId: l.skuId, quantity: l.quantity })));
+            }}>Sửa</Button>
+          )}
+          {['PENDING_APPROVAL','APPROVED','PROCESSING'].includes(v.status) && allowed(user,'orders.cancel') &&
+            <CancelVoucher path={`/sales-orders/${v.id}`} code={v.code} effect="Giải phóng hàng và hạn mức đang giữ." />}
           {v.status === 'PENDING_APPROVAL' && allowed(user, 'orders.approve') && (
             <Button size="sm" variant="secondary" icon={<CheckCircle className="size-3.5" />}
               loading={approve.isPending && approve.variables === v.id}
@@ -159,13 +173,13 @@ export default function SalesVouchersPage() {
         onClose={() => setCreating(false)}
         variant="drawer"
         width="max-w-3xl"
-        title="Lập phiếu xuất hàng"
+        title={editId ? 'Sửa phiếu xuất theo giá hiện hành' : 'Lập phiếu xuất hàng'}
         description="Số lượng không vượt tồn kho; công nợ mới không vượt hạn mức (QĐ3)."
         footer={<><Button variant="secondary" onClick={() => setCreating(false)}>Hủy</Button><Button loading={create.isPending} onClick={submit}>Lưu phiếu xuất</Button></>}
       >
         <div className="space-y-5">
           {formError && <p role="alert" className="rounded-xl bg-danger-soft px-3 py-2.5 text-sm text-danger">{formError}</p>}
-          <Select label="Đại lý" required value={dealerId} onChange={(e) => setDealerId(e.target.value)}>
+          <Select disabled={!!editId} label="Đại lý" required value={dealerId} onChange={(e) => setDealerId(e.target.value)}>
             <option value="">Chọn đại lý…</option>
             {dealers?.items.filter((d) => d.status === 'ACTIVE').map((d) => <option key={d.id} value={d.id}>{d.code} · {d.name}</option>)}
           </Select>
@@ -181,7 +195,7 @@ export default function SalesVouchersPage() {
               <div className="space-y-1 text-sm">
                 <div className="flex justify-between"><span className="text-muted">Tổng tiền phiếu</span><b className="tabular">{formatVnd(total)}</b></div>
                 <div className="flex justify-between"><span className="text-muted">Nợ hiện tại</span><span className="tabular">{formatVnd(debt.currentDebt)}</span></div>
-                <div className="flex justify-between"><span className="text-muted">Nợ sau phiếu</span><b className={`tabular ${overLimit ? 'text-danger' : ''}`}>{formatVnd(newDebt)}</b></div>
+                <div className="flex justify-between"><span className="text-muted">Dự kiến gồm đơn đã duyệt</span><b className={`tabular ${overLimit ? 'text-danger' : ''}`}>{formatVnd(newDebt)}</b></div>
                 <div className="flex justify-between"><span className="text-muted">Hạn mức</span><span className="tabular">{formatVnd(debt.maxDebtAllowed)}</span></div>
               </div>
             </div>
@@ -202,3 +216,5 @@ export default function SalesVouchersPage() {
     </>
   );
 }
+
+import { CancelVoucher } from './CancelVoucher';

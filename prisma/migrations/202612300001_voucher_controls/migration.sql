@@ -1,0 +1,11 @@
+BEGIN;
+ALTER TABLE "Payment" ADD COLUMN "cancelledAt" TIMESTAMP(3), ADD COLUMN "cancelReason" TEXT;
+ALTER TABLE "PurchaseReceipt" ADD COLUMN "cancelledAt" TIMESTAMP(3), ADD COLUMN "cancelReason" TEXT;
+ALTER TABLE "Pricing" ADD COLUMN "receiptId" TEXT REFERENCES "PurchaseReceipt"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+DROP TRIGGER IF EXISTS "Product_qd2_capacity" ON "Product";
+DROP TRIGGER IF EXISTS "UnitOfMeasure_qd2_capacity" ON "UnitOfMeasure";
+DROP FUNCTION IF EXISTS commercial_check_qd2_insert();
+UPDATE "BusinessRule" SET "value"=jsonb_build_object('maxDealersPerDistrict',"value"::jsonb->'maxDealersPerDistrict')::text, "name"='Số đại lý tối đa trong mỗi quận', "description"='Áp dụng khi tiếp nhận hoặc chuyển quận.' WHERE code='QD1';
+UPDATE "BusinessRule" SET "value"=jsonb_build_object('exportPriceRatio',"value"::jsonb->'exportPriceRatio')::text, "name"='Tỷ lệ tính đơn giá xuất', "description"='Áp dụng cho phiếu mới.' WHERE code='QD3';
+UPDATE "BusinessRule" SET "isActive"=false, "value"='{}' WHERE code='QD2';
+COMMIT;

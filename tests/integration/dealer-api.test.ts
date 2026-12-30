@@ -182,7 +182,7 @@ describe('P3 BM1/BM4 dealer API with migrated PostgreSQL', () => {
   it('rejects QD1 settings conflicting with existing district admissions', async () => {
     const previous = await prisma.businessRule.findUniqueOrThrow({ where: { code: 'QD1' } });
     await expect(BusinessRulesService.updateRuleConfig('QD1', {
-      maxDealerTypes: 100, maxDealersPerDistrict: 1,
+      maxDealersPerDistrict: 1,
     }, actorId)).rejects.toThrow('Giới hạn mới thấp hơn');
     expect((await prisma.businessRule.findUniqueOrThrow({ where: { code: 'QD1' } })).value).toBe(previous.value);
   });

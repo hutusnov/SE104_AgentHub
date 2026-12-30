@@ -20,13 +20,17 @@ export class DebtService {
       throw new NotFoundError('Đại lý', dealerId);
     }
 
+    const committed = (await prisma.salesOrder.aggregate({
+      where: { dealerId: dealer.id, status: { in: ['APPROVED', 'PROCESSING', 'SHIPPED'] } },
+      _sum: { remainingAmount: true },
+    }))._sum.remainingAmount ?? 0;
     const maxDebtAllowed = await BusinessRulesService.getQD3DebtLimit(dealer.tier);
-    const remainingCredit = Math.max(0, maxDebtAllowed - dealer.currentDebt);
+    const remainingCredit = Math.max(0, maxDebtAllowed - dealer.currentDebt - committed);
 
     // Lấy thông tin thanh toán gần nhất & hóa đơn gần nhất
     const [lastPayment, lastInvoice, recentLedgerEntries] = await Promise.all([
       prisma.payment.findFirst({
-        where: { dealerId },
+        where: { cancelledAt: null, dealerId },
         orderBy: { paymentDate: 'desc' },
       }),
       prisma.invoice.findFirst({
@@ -35,7 +39,7 @@ export class DebtService {
       }),
       prisma.debtLedger.findMany({
         where: { dealerId },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: 10,
       }),
     ]);
@@ -54,7 +58,7 @@ export class DebtService {
       },
       currentDebt: dealer.currentDebt,
       maxDebtAllowed,
-      remainingCredit,
+      remainingCredit, committed,
       isDebtExceeded: dealer.currentDebt > maxDebtAllowed,
       lastPaymentDate: lastPayment ? lastPayment.paymentDate : null,
       lastPaymentAmount: lastPayment ? lastPayment.amount : null,
@@ -92,7 +96,7 @@ export class DebtService {
         where,
         skip,
         take: limit,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       }),
     ]);
 

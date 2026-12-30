@@ -26,30 +26,22 @@ describe('P3 reference administration and BM1 frontend contract', () => {
     await prisma.businessRule.update({ where: { code: 'QD3' }, data: { value: savedQd3 } });
     await prisma.$disconnect();
   });
-  it('keeps districts read-only and restricts tier changes to Admin', async () => {
-    districtId = (await prisma.district.create({ data: { code: 'REF-Q', name: 'Quận P3 tham chiếu' } })).id;
-    expect((await call('get', 'districts')).body.data).toBeInstanceOf(Array);
-    expect((await call('post', 'districts', { code: 'NOT-ALLOWED', name: 'Extra' })).status).toBe(404);
+  it('manages districts as Admin and protects against duplicates', async () => {
+    const body = { code: 'REF-Q', name: 'Quận P3 tham chiếu' };
+    expect((await call('post', 'districts', body, sales)).status).toBe(403);
+    districtId = (await call('post','districts',body)).body.data.id;
+    expect((await call('post','districts',{ ...body, code: 'ref-q' })).status).toBe(409);
+    expect((await call('patch', 'districts/' + districtId, { isActive: false })).status).toBe(200);
+    expect((await call('get', 'districts')).body.data.map((d: {id:string}) => d.id)).not.toContain(districtId);
+    expect((await call('patch', 'districts/' + districtId, { isActive: true })).status).toBe(200);
     expect((await call('post', 'dealer-tiers', { name: 'Forbidden', maxDebt: 0 }, sales)).status).toBe(403);
   });
-  it('enforces tier capacity and atomically synchronizes tier names and limits with QD3', async () => {
-    const body = { name: 'Loại P3 test', maxDebt: 123456 };
-    expect((await call('post', 'dealer-tiers', body)).status).toBe(422);
-    expect((await call('patch', 'business-rules/QD1', { value: { ...JSON.parse(savedQd1), maxDealerTypes: 3 } })).status).toBe(200);
-    const created = await call('post', 'dealer-tiers', body);
+  it('allows extra tiers and confirms reductions on the tier itself', async () => {
+    const created = await call('post', 'dealer-tiers', { name: 'Loại P3 test', maxDebt: 123456 });
     expect(created.status).toBe(201);
     tierId = created.body.data.id;
-    const config = () => call('get', 'business-rules/QD3');
-    expect((await config()).body.data.config.tierDebtLimits[body.name]).toBe(body.maxDebt);
-    expect((await call('patch', `dealer-tiers/${tierId}`, { name: 'Loại P3 renamed' })).status).toBe(200);
-    const renamed = (await config()).body.data.config;
-    expect(renamed.tierDebtLimits).not.toHaveProperty(body.name);
-    expect(renamed.tierDebtLimits['Loại P3 renamed']).toBe(body.maxDebt);
-    expect((await call('patch', `dealer-tiers/${tierId}`, { maxDebt: 1 })).body.code).toBe('USE_QD3_FOR_DEBT_LIMIT');
-    const next = { ...renamed, tierDebtLimits: { ...renamed.tierDebtLimits, 'Loại P3 renamed': 100 } };
-    expect((await call('patch', 'business-rules/QD3', { value: next })).status).toBe(409);
-    expect((await call('patch', 'business-rules/QD3', { value: next, confirmDebtLimitReduction: true })).status).toBe(200);
-    expect((await call('get', `dealer-tiers/${tierId}`)).body.data.maxDebt).toBe(100);
+    expect((await call('patch', 'dealer-tiers/' + tierId, { maxDebt: 100 })).status).toBe(409);
+    expect((await call('patch', 'dealer-tiers/' + tierId + '?confirmReduction=true', { maxDebt: 100 })).body.data.maxDebt).toBe(100);
   });
   it('accepts blank email from Admin and edits historical references without reactivating them', async () => {
     const input = { name: 'Đại Lý Kiểm Thử', phone: '0901234567', address: '123 ABC', email: '', districtId, tierId };
@@ -80,6 +72,6 @@ describe('P3 reference administration and BM1 frontend contract', () => {
     await prisma.dealer.delete({ where: { id: dealerId } });
     expect((await call('delete', `dealer-tiers/${tierId}`)).status).toBe(204);
     const config = await call('get', 'business-rules/QD3');
-    expect(config.body.data.config.tierDebtLimits).not.toHaveProperty('Loại P3 renamed');
+    expect(config.body.data.config).not.toHaveProperty('tierDebtLimits');
   });
 });

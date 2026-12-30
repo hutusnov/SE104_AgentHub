@@ -165,6 +165,8 @@ model Promotion {
 }
 
 model Pricing {
+  receiptId String?
+  receipt PurchaseReceipt? @relation(fields: [receiptId], references: [id], onDelete: Restrict)
   id            String    @id @default(cuid())
   skuId         String
   sku           Sku       @relation(fields: [skuId], references: [id])
@@ -284,6 +286,9 @@ model InventoryMovement {
 }
 
 model PurchaseReceipt {
+  prices Pricing[]
+  cancelledAt DateTime?
+  cancelReason String?
   requestId     String?  @unique @db.Uuid
   id            String                @id @default(cuid())
   receiptNumber String                @unique
@@ -425,6 +430,8 @@ model Invoice {
 }
 
 model Payment {
+  cancelledAt DateTime?
+  cancelReason String?
   requestId     String?  @unique @db.Uuid
   id            String   @id @default(cuid())
   receiptNumber String   @unique // Số phiếu thu BM5, e.g. PT-20260930-0001

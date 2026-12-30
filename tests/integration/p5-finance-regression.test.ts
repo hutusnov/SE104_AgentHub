@@ -55,17 +55,23 @@ describe('P5 finance regression', () => {
     const d = await dealer();
     const times = ['2040-12-31T16:59:59.999Z', '2040-12-31T17:00:00.000Z', '2041-01-31T16:59:59.999Z', '2041-01-31T17:00:00.000Z'];
     for (const [index, time] of times.entries()) {
-      await prisma.invoice.create({ data: {
-        invoiceNumber: `P5-BOUND-${index}-${d.id}`, dealerId: d.id, totalAmount: 100, remainingAmount: 100, issueDate: new Date(time),
+      await prisma.salesOrder.create({ data: {
+        status: 'COMPLETED', orderNumber: `P5-BOUND-${index}-${d.id}`, dealerId: d.id, totalAmount: 100, remainingAmount: 100, issueDate: new Date(time),
       } });
       await prisma.debtLedger.create({ data: {
         dealerId: d.id, transactionType: 'INVOICE', referenceType: 'INVOICE', debitAmount: 100,
         previousBalance: index * 100, currentBalance: (index + 1) * 100, createdAt: new Date(time),
       } });
     }
+    await prisma.invoice.create({ data: { dealerId: d.id, invoiceNumber: 'unlinked-' + d.id, totalAmount: 555,
+      remainingAmount: 555, issueDate: new Date(times[1]!) } });
+    await prisma.debtLedger.create({ data: { dealerId: d.id, transactionType: 'PAYMENT', referenceType: 'PAYMENT',
+      previousBalance: 400, currentBalance: 370, creditAmount: 30, createdAt: new Date(times[0]!) } });
+    const december = await ReportService.getDebtReport(12, 2040);
+    expect(december.rows.find(row => row.dealerId === d.id)?.closingDebt).toBe(70);
     const sales = await ReportService.getSalesReport(1, 2041);
     expect(sales.rows.find((row) => row.dealerId === d.id)).toMatchObject({ exportCount: 2, totalRevenue: 200 });
     const debt = await ReportService.getDebtReport(1, 2041);
-    expect(debt.rows.find((row) => row.dealerId === d.id)).toMatchObject({ openingDebt: 100, incurredDebit: 200, closingDebt: 300 });
+    expect(debt.rows.find((row) => row.dealerId === d.id)).toMatchObject({ openingDebt: 70, incurredDebit: 200, closingDebt: 270 });
   });
 });

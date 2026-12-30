@@ -118,6 +118,64 @@
               }
             }
           }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "includeInactive",
+            "description": "Admin only. Also includes assigned dealer counts.",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ]
+      },
+      "post": {
+        "summary": "Manage district (Admin)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DistrictCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/District"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Admin required for writes"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "DISTRICT_DUPLICATE"
+          }
         }
       }
     },
@@ -290,7 +348,7 @@
         ]
       },
       "post": {
-        "summary": "Create dealer tier (Admin, QD1 capacity)",
+        "summary": "Create dealer tier (Admin)",
         "requestBody": {
           "required": true,
           "content": {
@@ -333,10 +391,7 @@
             "description": "Not found"
           },
           "409": {
-            "description": "REFERENCE_DUPLICATE, REFERENCE_IN_USE or USE_QD3_FOR_DEBT_LIMIT"
-          },
-          "422": {
-            "description": "QD1 capacity exceeded"
+            "description": "REFERENCE_DUPLICATE, REFERENCE_IN_USE or DEBT_LIMIT_REDUCTION_CONFIRMATION_REQUIRED"
           }
         }
       }
@@ -3178,15 +3233,12 @@
             "description": "Not found"
           },
           "409": {
-            "description": "REFERENCE_DUPLICATE, REFERENCE_IN_USE or USE_QD3_FOR_DEBT_LIMIT"
-          },
-          "422": {
-            "description": "QD1 capacity exceeded"
+            "description": "REFERENCE_DUPLICATE, REFERENCE_IN_USE or DEBT_LIMIT_REDUCTION_CONFIRMATION_REQUIRED"
           }
         }
       },
       "patch": {
-        "summary": "Update tier name or active status (Admin)",
+        "summary": "Update tier, credit limit or active status (Admin)",
         "requestBody": {
           "required": true,
           "content": {
@@ -3229,12 +3281,21 @@
             "description": "Not found"
           },
           "409": {
-            "description": "REFERENCE_DUPLICATE, REFERENCE_IN_USE or USE_QD3_FOR_DEBT_LIMIT"
+            "description": "REFERENCE_DUPLICATE, REFERENCE_IN_USE or DEBT_LIMIT_REDUCTION_CONFIRMATION_REQUIRED"
           },
           "422": {
-            "description": "QD1 capacity exceeded"
+            "description": "RULE_VIOLATION_QD3"
           }
-        }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "confirmReduction",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ]
       },
       "delete": {
         "summary": "Delete an unreferenced tier (Admin)",
@@ -3255,10 +3316,67 @@
             "description": "Not found"
           },
           "409": {
-            "description": "REFERENCE_DUPLICATE, REFERENCE_IN_USE or USE_QD3_FOR_DEBT_LIMIT"
+            "description": "REFERENCE_DUPLICATE, REFERENCE_IN_USE or DEBT_LIMIT_REDUCTION_CONFIRMATION_REQUIRED"
+          }
+        }
+      }
+    },
+    "/districts/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "summary": "Manage district (Admin)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DistrictPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/District"
+                    }
+                  }
+                }
+              }
+            }
           },
-          "422": {
-            "description": "QD1 capacity exceeded"
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Admin required for writes"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "DISTRICT_DUPLICATE"
           }
         }
       }
@@ -4350,7 +4468,49 @@
             "type": "boolean"
           }
         },
-        "description": "Change name/status. To change an existing maxDebt, use PATCH /business-rules/QD3 for the confirmation flow."
+        "description": "Lowering maxDebt requires confirmReduction=true and sufficient credit for pending commitments."
+      },
+      "DistrictCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ]
+      },
+      "DistrictPatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
       }
     }
   }

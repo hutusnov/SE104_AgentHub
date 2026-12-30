@@ -9,34 +9,17 @@ async function main() {
   const rules = [
     {
       code: 'QD1',
-      name: 'Quy định về số lượng loại đại lý và số lượng đại lý tối đa trong quận',
-      value: JSON.stringify({
-        maxDealerTypes: 2,
-        totalDistricts: 20,
-        maxDealersPerDistrict: 4,
-      }),
-      description: 'Có 2 loại đại lý (1, 2). Có 20 quận. Trong mỗi quận có tối đa 4 đại lý.',
-    },
-    {
-      code: 'QD2',
-      name: 'Quy định về số lượng mặt hàng và đơn vị tính',
-      value: JSON.stringify({
-        maxProductCount: 5,
-        maxUnitCount: 3,
-      }),
-      description: 'Có 5 mặt hàng, 3 đơn vị tính.',
+      name: 'Số đại lý tối đa trong mỗi quận',
+      value: JSON.stringify({ maxDealersPerDistrict: 4 }),
+      description: 'Áp dụng khi tiếp nhận hoặc chuyển quận.',
     },
     {
       code: 'QD3',
-      name: 'Quy định về hạn mức nợ và đơn giá xuất',
+      name: 'Tỷ lệ tính đơn giá xuất',
       value: JSON.stringify({
-        tierDebtLimits: {
-          'Loại 1': 10000000,
-          'Loại 2': 5000000,
-        },
         exportPriceRatio: 1.02,
       }),
-      description: 'Đại lý loại 1 có tiền nợ tối đa 10.000.000đ, loại 2 là 5.000.000đ. Đơn giá xuất = 102% Đơn giá nhập.',
+      description: 'Áp dụng cho phiếu mới.',
     },
     {
       code: 'QD5',

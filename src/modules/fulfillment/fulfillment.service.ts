@@ -219,11 +219,45 @@ export class FulfillmentService {
           where: { skuId, effectiveFrom: { lte: effectiveFrom }, effectiveTo: null },
           data: { effectiveTo: effectiveFrom },
         });
-        await tx.pricing.create({ data: { skuId, importPrice: pricing.unitCost, exportPrice: pricing.exportPrice, effectiveFrom } });
+        await tx.pricing.create({ data: { skuId, receiptId: result.id, importPrice: pricing.unitCost, exportPrice: pricing.exportPrice, effectiveFrom } });
       }
       return result;
     });
     return receipt;
+  }
+
+  static async cancelReceipt(id: string, userId: string, reason: string) {
+    return prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM "PurchaseReceipt" WHERE id = ${id} FOR UPDATE`;
+      const receipt = await tx.purchaseReceipt.findUnique({ where: { id }, include: { lines: { orderBy: { skuId: 'asc' } } } });
+      if (!receipt || receipt.cancelledAt) throw new ValidationError('Phiếu nhập không tồn tại hoặc đã hủy');
+      const { warehouseId } = receipt;
+      for (const { skuId, quantity } of receipt.lines) {
+        await tx.$queryRaw`SELECT id FROM "Sku" WHERE id = ${skuId} FOR UPDATE`;
+        const stock = await lockInventory(tx, warehouseId, skuId);
+        if (stock.onHand - stock.reserved < quantity) throw new ValidationError('Không đủ tồn khả dụng sau khi trừ hàng đang giữ');
+        const price = await tx.pricing.findFirst({ where: { skuId, receiptId: id }, orderBy: { effectiveFrom: 'desc' } });
+        if (!price) throw new ValidationError('Phiếu cũ chưa liên kết lịch sử giá. Cần đối soát trước khi hủy');
+        if (!price.effectiveTo) {
+          // Append a revision so historical queries still see the price in effect at sale time.
+          const prior = await tx.pricing.findFirst({
+            where: { skuId, effectiveFrom: { lt: price.effectiveFrom },
+              OR: [{ receiptId: null }, { receipt: { cancelledAt: null, id: { not: id } } }] },
+            orderBy: { effectiveFrom: 'desc' },
+          });
+          const effectiveFrom = new Date(Math.max(Date.now(), price.effectiveFrom.getTime() + 1));
+          await tx.pricing.update({ where: { id: price.id }, data: { effectiveTo: effectiveFrom } });
+          if (prior) await tx.pricing.create({ data: { skuId, effectiveFrom, receiptId: prior.receiptId,
+            importPrice: prior.importPrice, exportPrice: prior.exportPrice } });
+        } else throw new ValidationError('Đã có giá mới hơn. Chỉ hủy phiếu nhập tạo giá hiện hành');
+        await tx.inventory.update({ where: { id: stock.id }, data: { onHand: { decrement: quantity } } });
+        await tx.inventoryMovement.create({ data: { warehouseId, skuId, type: 'RECEIPT_CANCEL', quantity: -quantity,
+          referenceType: 'PURCHASE_RECEIPT', referenceId: id, notes: reason } });
+      }
+      const now = new Date();
+      return tx.purchaseReceipt.update({ where: { id }, data: { cancelledAt: now, cancelReason: reason,
+        lastUpdatedAt: now, lastUpdatedById: userId, lastUpdateAction: 'CANCEL_RECEIPT', lastUpdateDetails: JSON.stringify({ reason }) } });
+    });
   }
 
   static async listOrders(query: { dealerId?: string; status?: string; page: number; limit: number }, scopedDealerId?: string) {
@@ -251,7 +285,7 @@ export class FulfillmentService {
     return order;
   }
 
-  static async createOrder(input: OrderInput, userId: string) {
+  static async createOrder(input: OrderInput, userId: string, editId?: string) {
     const dealer = await prisma.dealer.findUnique({ where: { id: input.dealerId } });
     if (!dealer) throw new NotFoundError('Đại lý', input.dealerId);
     if (dealer.status !== 'ACTIVE') throw new ValidationError('Chỉ đại lý đang hoạt động mới được tạo đơn');
@@ -283,6 +317,19 @@ export class FulfillmentService {
       const paidAmount = input.paidAmount ?? 0;
       if (paidAmount > totalAmount) throw new ValidationError('Số tiền trả không được vượt quá tổng giá trị đơn hàng');
       const remainingAmount = totalAmount - paidAmount;
+      if (editId) {
+        await tx.$queryRaw`SELECT id FROM "SalesOrder" WHERE id = ${editId} FOR UPDATE`;
+        const old = await tx.salesOrder.findUnique({ where: { id: editId } });
+        if (!old || old.status !== 'PENDING_APPROVAL') throw new ValidationError('Chỉ sửa được phiếu chờ duyệt');
+        if (input.dealerId !== old.dealerId) throw new ValidationError('Không thể đổi đại lý trên phiếu đã lập');
+        return tx.salesOrder.update({ where: { id: editId }, data: {
+          totalAmount, paidAmount, remainingAmount, warehouseId: input.warehouseId,
+          issueDate: input.issueDate ? new Date(input.issueDate) : old.issueDate,
+          notes: input.notes, items: { deleteMany: {}, create: items },
+          lastUpdatedAt: new Date(), lastUpdatedById: userId, lastUpdateAction: 'EDIT_ORDER',
+          lastUpdateDetails: JSON.stringify({ previousTotal: old.totalAmount }),
+        }, include: orderDetails });
+      }
       return tx.salesOrder.create({
         data: {
           lastUpdatedById: userId,
@@ -370,7 +417,7 @@ export class FulfillmentService {
     return order;
   }
 
-  static async cancelOrder(id: string, userId: string) {
+  static async cancelOrder(id: string, userId: string, reason = 'Hủy trước khi giao') {
     const order = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "SalesOrder" WHERE "id" = ${id} FOR UPDATE`;
       const current = await tx.salesOrder.findUnique({ where: { id }, include: { reservations: true } });
@@ -391,7 +438,7 @@ export class FulfillmentService {
         where: { id },
         data: {
           status: 'CANCELLED', lastUpdatedById: userId, lastUpdateAction: 'CANCEL_ORDER',
-          lastUpdateDetails: JSON.stringify({}), lastUpdatedAt: new Date(),
+          lastUpdateDetails: JSON.stringify({ reason }), lastUpdatedAt: new Date(),
         },
         include: orderDetails,
       });

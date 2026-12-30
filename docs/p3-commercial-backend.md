@@ -117,7 +117,7 @@ Xem [OpenAPI thương mại](openapi-commercial.json) để tích hợp P1/P2. D
 | /promotions | code, name, skuId, minimumQuantity, discountPercent, effectiveFrom, effectiveTo, isActive | search, skuId |
 | /pricing | skuId, importPrice khi tạo; importPrice khi cập nhật | skuId, activeOnly |
 
-Danh mục và khuyến mãi hỗ trợ GET, POST trên collection và GET, PATCH, DELETE theo ID. Các thao tác ghi dành cho Admin/Sales. Đại lý chỉ thấy khuyến mãi đang hiệu lực và giá xuất hiện hành. QĐ2 mặc định tối đa 5 mặt hàng và 3 đơn vị tính; trigger kiểm tra theo cấu hình hiện hành, kể cả khi tạo ngoài API. Migration lấy tên đơn vị từ các SKU đã có và giữ nguyên chuỗi đơn vị trên các dòng đơn hàng lịch sử.
+Danh mục và khuyến mãi hỗ trợ GET, POST trên collection và GET, PATCH, DELETE theo ID. Các thao tác ghi dành cho Admin/Sales. Đại lý chỉ thấy khuyến mãi đang hiệu lực và giá xuất hiện hành. QĐ2 khởi tạo 5 mặt hàng và 3 đơn vị tính. Số lượng thay đổi theo danh mục. Migration lấy tên đơn vị từ các SKU đã có và giữ nguyên chuỗi đơn vị trên các dòng đơn hàng lịch sử.
 
 Giá ghi theo đồng nguyên dương. Mỗi POST/PATCH giá đóng phiên bản cũ và tạo phiên bản mới theo QĐ3 hiện hành, làm tròn đến đồng. PATCH yêu cầu ID của bản giá mới nhất, trả 409 nếu phiên bản đã đổi. Nhân viên có thể truyền activeOnly=false để xem lịch sử. Ngày giờ gửi theo ISO 8601 có múi giờ. Khuyến mãi cấu hình theo SKU, số lượng tối thiểu và phần trăm giảm trong khoảng thời gian hiệu lực. P4 có thể gọi getEffectivePrice trong pricing.service.ts với transaction của đơn hàng để đọc phiên bản giá hiệu lực. Áp dụng khuyến mãi vào tổng tiền đơn hàng thuộc luồng tích hợp P4.
 
@@ -143,18 +143,21 @@ Tham khảo [PostgreSQL row locks](https://www.postgresql.org/docs/18/explicit-l
 | BM1 không bắt buộc email | Chấp nhận bỏ qua email khi tạo hoặc chuỗi rỗng khi tạo/sửa, khớp form Admin hiện tại |
 | Sửa hồ sơ, bước 5: kiểm tra nợ khi đổi loại | Khóa hồ sơ và loại đích trong giao dịch; nợ vượt `DealerTier.maxDebt` trả 422 `RULE_VIOLATION_QD3`, không lưu thay đổi |
 | Giữ hồ sơ cũ và danh mục ngừng sử dụng | Sửa liên hệ với quận/loại giữ nguyên không kích hoạt lại kiểm tra tiếp nhận; tạo mới/đổi liên kết vẫn kiểm tra hoạt động |
-| QĐ1/QĐ7 thay đổi số loại đại lý, LOAIDAILY có trạng thái | Bổ sung API quản lý loại dành cho Admin; thêm/kích hoạt kiểm tra giới hạn, xóa chỉ khi chưa có đại lý tham chiếu |
-| Danh mục 20 quận, QĐ7 không đổi số quận | Giữ `/districts` chỉ đọc, không thêm API ghi quận |
+| QĐ1/QĐ7 thay đổi số loại đại lý | Quản trị viên thêm, sửa hoặc vô hiệu từng loại. Hạn mức lưu tại DealerTier.maxDebt. |
+| Danh mục quận | Khởi tạo 20 quận. Admin dùng POST /districts và PATCH /districts/{id}. Quận vô hiệu giữ liên kết lịch sử. |
 
-Không bổ sung bảng hoặc migration trong đợt này. Khuyến mãi, luồng phiếu và deploy không được mở rộng. Schema triển khai của repo vẫn có Product/SKU/Pricing và các module mở rộng đã có; phần này không tuyên bố toàn bộ schema repo trùng từng bảng với lược đồ trong báo cáo.
+### Quản lý phiếu
+
+- PATCH /sales-orders/{id} chỉ nhận phiếu chờ duyệt. POST /sales-orders/{id}/cancel giải phóng phần đang giữ trước khi xuất kho.
+- POST /purchase-receipts/{id}/cancel cần đủ tồn khả dụng và liên kết đến giá hiện hành trên mọi dòng.
+- POST /payments/{id}/cancel hoàn tác phân bổ và ghi bút toán đối ứng. Hủy phiếu nhập hoặc thu yêu cầu trường reason.
+- BM6.1 cộng tổng tiền phiếu xuất hoàn thành theo ngày lập. BM6.2 tính số dư từ tổng tăng trừ tổng giảm, với kỳ theo giờ Việt Nam.
 
 ### API loại đại lý cho P2
 
 - `GET /dealer-tiers`: giữ response `{success,data}` với toàn bộ loại hoạt động để form cũ không phải sửa. Tùy chọn `search`, `includeInactive=true` (nhân viên), `page`, `limit`, `sortBy=name|createdAt`, `sortOrder=asc|desc`. Khi truyền page/limit mới thêm pagination. Dealer không xem loại ngừng hoạt động dù yêu cầu includeInactive.
 - `GET /dealer-tiers/{id}`: chi tiết loại; Dealer chỉ thấy loại hoạt động.
-- `POST /dealer-tiers` (Admin): `{name,maxDebt,isActive?}`. Hạn mức là số nguyên không âm, mặc định trạng thái hoạt động. Cần tăng `QD1.maxDealerTypes` qua API quy định trước khi thêm vượt giới hạn.
-- `PATCH /dealer-tiers/{id}` (Admin): sửa tên hoặc trạng thái. Muốn thay đổi hạn mức đã có phải dùng `/business-rules/QD3` của P5 để giữ bước xác nhận giảm hạn mức; endpoint này trả 409 `USE_QD3_FOR_DEBT_LIMIT` nếu gửi hạn mức khác.
+- `POST /dealer-tiers` (Admin): `{name,maxDebt,isActive?}`. Hạn mức là số nguyên không âm, mặc định trạng thái hoạt động.
+- PATCH /dealer-tiers/{id} cập nhật tên, trạng thái và hạn mức. Giảm hạn mức yêu cầu confirmReduction=true và không được làm thiếu hạn mức của đơn đã cam kết.
 - `DELETE /dealer-tiers/{id}` (Admin): 204 nếu chưa có liên kết; 409 `REFERENCE_IN_USE` nếu đang được đại lý dùng. Khi cần giữ dữ liệu cũ thì dùng trạng thái ngừng hoạt động.
-- Thêm/đổi tên/xóa loại đồng bộ `QD3.tierDebtLimits` và metadata trong cùng giao dịch để tương thích API quy định P5 hiện tại. `DealerTier.maxDebt` vẫn là nguồn đọc hạn mức của nghiệp vụ tài chính. Dùng chung khóa guard với cập nhật QĐ1/QĐ3 để tránh hai thao tác API đồng thời tạo cấu hình lệch nhau.
-
-Frontend quản lý loại thuộc P2; P3 bàn giao endpoint và OpenAPI, không tạo thêm màn hình trong đợt này.
+- QĐ1 và QĐ3 lần lượt lưu maxDealersPerDistrict và exportPriceRatio.

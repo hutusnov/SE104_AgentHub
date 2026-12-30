@@ -69,7 +69,7 @@ export async function checkPayment(req: Request, data: {
   const { dealerId, amount, paymentMethod, requestId } = data;
   if (requestId && await prisma.payment.findUnique({ where: { requestId } })) return;
   if (await prisma.payment.findFirst({
-    where: { dealerId, amount, paymentMethod, createdAt: { gte: recent() } },
+    where: { cancelledAt: null, dealerId, amount, paymentMethod, createdAt: { gte: recent() } },
   })) warn('Đại lý đã có phiếu thu cùng số tiền và phương thức trong 5 phút qua.');
 }
 

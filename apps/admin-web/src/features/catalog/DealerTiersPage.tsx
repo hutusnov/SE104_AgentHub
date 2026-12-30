@@ -43,7 +43,7 @@ export default function DealerTiersPage() {
     <>
       <PageHeader
         title="Loại đại lý"
-        description="QĐ1 – Quản lý danh mục loại đại lý và hạn mức nợ. Hạn mức nợ được đồng bộ với QĐ3 khi tạo mới."
+        description="QĐ1 – Quản lý danh mục loại đại lý và hạn mức nợ. QĐ3 áp dụng hạn mức theo từng loại khi duyệt phiếu xuất."
         actions={
           <div className="flex items-center gap-2">
             <label className="flex cursor-pointer items-center gap-2 text-sm text-muted">
@@ -89,9 +89,11 @@ function TierForm({ tier, onClose }: { tier?: DealerTier; onClose: () => void })
     setErr(null);
     if (!name.trim()) return setErr('Tên loại không được để trống.');
     const debt = Number(maxDebt);
-    if (!tier && (Number.isNaN(debt) || debt < 0)) return setErr('Hạn mức nợ phải là số không âm.');
+    if (!maxDebt.trim() || !Number.isInteger(debt) || debt < 0) return setErr('Hạn mức nợ phải là số không âm.');
     try {
-      await save.mutateAsync(tier ? { name: name.trim() } : { name: name.trim(), maxDebt: debt });
+      const reduce = !!tier && debt < tier.maxDebt;
+      if (reduce && !window.confirm('Giảm hạn mức có thể chặn duyệt đơn mới. Giữ nguyên nợ đã ghi nhận và tiếp tục?')) return;
+      await save.mutateAsync({ name: name.trim(), maxDebt: debt, reduce });
       toast.success(tier ? 'Đã cập nhật loại đại lý.' : 'Đã thêm loại đại lý mới.');
       onClose();
     } catch (e) {
@@ -109,17 +111,7 @@ function TierForm({ tier, onClose }: { tier?: DealerTier; onClose: () => void })
       <div className="space-y-4">
         {err && <p role="alert" className="rounded-xl bg-danger-soft px-3 py-2.5 text-sm text-danger">{err}</p>}
         <Input label="Tên loại đại lý" required value={name} onChange={(e) => setName(e.target.value)} placeholder="VD: Loại 1" />
-        {tier ? (
-          <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-muted">Hạn mức nợ tối đa</span>
-            <div className="flex h-10 items-center rounded-xl border border-line bg-surface-2 px-3 text-sm text-muted">
-              {formatVnd(tier.maxDebt)}
-              <span className="ml-2 text-xs text-muted/60">(đổi qua trang Quy định → QĐ3)</span>
-            </div>
-          </div>
-        ) : (
           <Input label="Hạn mức nợ tối đa (₫)" required type="number" min="0" value={maxDebt} onChange={(e) => setMaxDebt(e.target.value)} hint={`Nhập ${formatNumber(Number(maxDebt) || 0)} ₫`} />
-        )}
       </div>
     </Overlay>
   );
