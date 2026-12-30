@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Banknote, FileUp, Mail, MapPin, Pencil, Phone } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
-import { can } from '@/auth/permissions';
+import { allowed } from '@/auth/permissions';
 import { Button } from '@/components/ui/Button';
 import { Badge, Card, CardHeader, EmptyState, Skeleton } from '@/components/ui/Card';
 import { DataTable, Pagination, type Column } from '@/components/ui/DataTable';
@@ -76,17 +76,17 @@ export default function DealerDetailPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           {user?.role === 'ADMIN' && d && <DealerAccount key={id} dealer={d} />}
-          {can(user?.role, 'dealers.write') && (
+          {allowed(user, 'dealers.write') && (
             <Button variant="secondary" icon={<Pencil className="size-4" />} onClick={() => setEditing(true)} disabled={!d}>
               Sửa hồ sơ
             </Button>
           )}
-          {(user?.role === 'ADMIN' || user?.role === 'SALES') && (
+          {allowed(user, 'orders.write') && (
             <Link to={`/sales-vouchers?dealerId=${id}&new=1`}>
               <Button variant="secondary" icon={<FileUp className="size-4" />}>Lập phiếu xuất</Button>
             </Link>
           )}
-          {can(user?.role, 'payments.write') && (
+          {allowed(user, 'payments.write') && (
             <Button icon={<Banknote className="size-4" />} onClick={() => setPaying(true)} disabled={!d || !dbt?.currentDebt}>
               Lập phiếu thu
             </Button>

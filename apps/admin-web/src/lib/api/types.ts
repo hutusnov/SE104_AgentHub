@@ -29,6 +29,7 @@ export interface AuthUser {
   email: string;
   fullName: string;
   role: UserRole;
+  permissions?: string[] | null;
   dealerId: string | null;
   dealer?: { id: string; code: string; name: string } | null;
 }

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { AlertTriangle } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
-import { can } from '@/auth/permissions';
+import { allowed } from '@/auth/permissions';
 import { Badge, Card, CardHeader, Skeleton, PageHeader, EmptyState } from '@/components/ui/Card';
 import { api } from '@/lib/api/client';
 import type { SalesReport } from '@/lib/api/types';
@@ -27,8 +27,8 @@ function Stat({ label, value, hint, loading }: { label: string; value?: string; 
 export default function DashboardPage() {
   const { user } = useAuth();
   const dealers = useDealers({ limit: 100, sortBy: 'currentDebt', sortOrder: 'desc' });
-  const canSales = can(user?.role, 'reports.sales');
-  const canPay = can(user?.role, 'payments');
+  const canSales = allowed(user, 'reports.sales');
+  const canPay = allowed(user, 'payments');
   const sales = useQuery({
     queryKey: ['reports', 'sales', now.getMonth() + 1, now.getFullYear()],
     enabled: canSales,

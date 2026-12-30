@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Download, Printer } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
-import { can } from '@/auth/permissions';
+import { allowed } from '@/auth/permissions';
 import { Button } from '@/components/ui/Button';
 import { Card, PageHeader } from '@/components/ui/Card';
 import { DataTable, type Column } from '@/components/ui/DataTable';
@@ -25,12 +25,13 @@ const YEARS = Array.from({ length: 4 }, (_, i) => now.getFullYear() - i);
 export default function ReportsPage() {
   const { user } = useAuth();
   const toast = useToast();
-  const canDebt = can(user?.role, 'reports.debt');
+  const canSales = allowed(user, 'reports.sales');
+  const canDebt = allowed(user, 'reports.debt');
   const [tab, setTab] = useState<Tab>('sales');
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [year, setYear] = useState(now.getFullYear());
   const future = year > now.getFullYear() || (year === now.getFullYear() && month > now.getMonth() + 1);
-  const active: Tab = tab === 'debt' && !canDebt ? 'sales' : tab;
+  const active: Tab = !canSales ? 'debt' : tab === 'debt' && !canDebt ? 'sales' : tab;
 
   const sales = useQuery({
     queryKey: ['reports', 'sales', month, year],
@@ -89,7 +90,7 @@ export default function ReportsPage() {
     }
   };
 
-  const tabs: Array<[Tab, string]> = [['sales', 'BM6.1 · Doanh số'], ...(canDebt ? ([['debt', 'BM6.2 · Công nợ']] as Array<[Tab, string]>) : [])];
+  const tabs: Array<[Tab, string]> = [...(canSales ? [['sales', 'BM6.1 · Doanh số'] as [Tab, string]] : []), ...(canDebt ? ([['debt', 'BM6.2 · Công nợ']] as Array<[Tab, string]>) : [])];
 
   return (
     <>

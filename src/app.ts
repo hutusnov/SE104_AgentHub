@@ -7,6 +7,7 @@ import { ENV } from './config/env.js';
 import { errorHandler } from './middleware/error.middleware.js';
 
 // Route imports
+import staffRoutes from './modules/auth/staff.routes.js';
 import authRoutes from './modules/auth/auth.routes.js';
 import paymentRoutes from './modules/finance/payment/payment.routes.js';
 import invoiceRoutes from './modules/finance/invoice/invoice.routes.js';
@@ -46,6 +47,7 @@ export const createApp = () => {
   app.get('/api/v1/health', healthHandler);
 
   // API Routes
+  app.use('/api/v1/staff', staffRoutes);
   app.use('/api/v1/auth', authRoutes);
   app.use('/api/v1/payments', paymentRoutes);
   app.use('/api/v1/invoices', invoiceRoutes);

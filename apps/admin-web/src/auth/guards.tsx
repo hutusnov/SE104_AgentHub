@@ -1,6 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthContext';
-import { can, type Feature } from './permissions';
+import { allowed, type Feature } from './permissions';
 import { Spinner } from '@/components/ui/Spinner';
 import { ShieldAlert } from 'lucide-react';
 
@@ -19,7 +19,7 @@ export function ProtectedRoute() {
 
 export function RequireFeature({ feature }: { feature: Feature }) {
   const { user } = useAuth();
-  if (!can(user?.role, feature)) return <Forbidden />;
+  if (!allowed(user, feature)) return <Forbidden />;
   return <Outlet />;
 }
 

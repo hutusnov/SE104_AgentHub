@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
+import { allowed } from '@/auth/permissions';
 import { useAuth } from '@/auth/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { Card, PageHeader } from '@/components/ui/Card';
@@ -30,7 +31,7 @@ export default function PurchaseReceiptsPage() {
   const { data: warehouses } = useWarehouses();
   const requestId = useRef('');
   const create = useCreatePurchaseReceipt();
-  const writable = user?.role === 'ADMIN' || user?.role === 'WAREHOUSE';
+  const writable = allowed(user, 'purchase.write');
 
   const open = () => {
     setWarehouseId('');

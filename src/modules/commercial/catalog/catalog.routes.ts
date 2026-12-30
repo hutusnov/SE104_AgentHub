@@ -3,7 +3,7 @@ import { Router, type RequestHandler } from 'express';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import prisma from '../../../config/prisma.js';
-import { authenticate, requireRoles } from '../../../middleware/auth.middleware.js';
+import { authenticate, requireAction, requireRoles } from '../../../middleware/auth.middleware.js';
 import { AppError, BusinessRuleViolationError, NotFoundError } from '../../../middleware/error.middleware.js';
 import { activeAt, revisePrice, currentExportRatio, calculateExportPrice } from './pricing.service.js';
 import { readSkuViews } from './sku-view.service.js';
@@ -22,7 +22,7 @@ const query = z.object({
 }).strict();
 const read = requireRoles('ADMIN', 'SALES', 'ACCOUNTANT', 'WAREHOUSE', 'DEALER');
 const staff = requireRoles('ADMIN', 'SALES', 'ACCOUNTANT', 'WAREHOUSE');
-const write = requireRoles('ADMIN', 'SALES');
+const write = requireAction('commercial.write', 'ADMIN', 'SALES');
 
 function route(handler: RequestHandler): RequestHandler {
   return (req, res, next) => {

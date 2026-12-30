@@ -34,6 +34,7 @@ export class AuthService {
     return {
       token,
       user: {
+        permissions: user.permissions,
         id: user.id,
         email: user.email,
         fullName: user.fullName,
@@ -66,6 +67,7 @@ export class AuthService {
     }
 
     return {
+      permissions: user.permissions,
       id: user.id,
       email: user.email,
       fullName: user.fullName,

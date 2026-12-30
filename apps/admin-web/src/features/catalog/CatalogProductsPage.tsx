@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pencil, Plus } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
-import { can } from '@/auth/permissions';
+import { allowed } from '@/auth/permissions';
 import { Button } from '@/components/ui/Button';
 import { Badge, Card, PageHeader } from '@/components/ui/Card';
 import { DataTable, type Column } from '@/components/ui/DataTable';
@@ -18,7 +18,7 @@ export default function CatalogProductsPage() {
   const [includeInactive, setIncludeInactive] = useState(false);
   const [editing, setEditing] = useState<CatalogProduct | 'new' | null>(null);
   const { data, isLoading, error } = useCatalogProducts(includeInactive);
-  const writable = can(user?.role, 'catalog.write');
+  const writable = allowed(user, 'catalog.write');
 
   const columns: Column<CatalogProduct>[] = [
     { key: 'code', header: 'Mã', cell: (p) => <span className="font-mono text-xs font-semibold">{p.code}</span> },

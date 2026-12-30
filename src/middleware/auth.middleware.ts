@@ -12,6 +12,7 @@ export interface AuthUser {
   fullName: string;
   updatedAt?: Date;
   version?: number;
+  permissions?: string[];
   dealerId?: string | null;
 }
 
@@ -48,8 +49,21 @@ export const authenticate = (req: Request, res: Response, next: NextFunction) =>
       }).catch(next);
       return;
     }
-    req.user = decoded;
-    next();
+    if (decoded.role === 'ADMIN') {
+      req.user = decoded;
+      return next();
+    }
+    void prisma.user.findUnique({
+      where: { id: decoded.id },
+      select: { role: true, updatedAt: true, permissions: true, dealerId: true },
+    }).then(user => {
+      if (!user || user.dealerId || user.role !== decoded.role ||
+          (decoded.version !== user.updatedAt.getTime() && (decoded.version !== undefined || user.permissions !== null))) {
+        return next(new UnauthorizedError('Quyền đã thay đổi. Vui lòng đăng nhập lại.'));
+      }
+      req.user = { ...decoded, permissions: Array.isArray(user.permissions) ? user.permissions.map(String) : undefined };
+      next();
+    }).catch(next);
   } catch (err) {
     throw new UnauthorizedError('Invalid or expired token');
   }
@@ -73,6 +87,17 @@ export const requireRoles = (...allowedRoles: string[]) => {
   };
 };
 
+// Custom staff grants replace the department default only on explicitly named actions.
+export function requireAction(key: string, ...defaults: string[]) {
+  const fallback = requireRoles(...defaults);
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (req.user?.permissions) {
+      return req.user.permissions.includes(key) ? next() : next(new ForbiddenError());
+    }
+    return fallback(req, res, next);
+  };
+}
+
 export const generateToken = (user: AuthUser): string => {
   return jwt.sign(
     {
@@ -81,7 +106,7 @@ export const generateToken = (user: AuthUser): string => {
       role: user.role,
       fullName: user.fullName,
       dealerId: user.dealerId,
-      version: user.role === 'DEALER' ? user.updatedAt?.getTime() : undefined,
+      version: user.updatedAt?.getTime(),
     },
     ENV.JWT_SECRET,
     { expiresIn: '7d' }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CheckCircle, Package, Plus, Truck } from 'lucide-react';
+import { allowed } from '@/auth/permissions';
 import { useAuth } from '@/auth/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { Card, PageHeader } from '@/components/ui/Card';
@@ -40,8 +41,7 @@ export default function SalesVouchersPage() {
   const approve = useApproveSalesOrder();
   const dispatch = useDispatchShipment();
   const deliver = useDeliverShipment();
-  const writable = user?.role === 'ADMIN' || user?.role === 'SALES';
-  const warehouseWritable = user?.role === 'ADMIN' || user?.role === 'WAREHOUSE';
+  const writable = allowed(user, 'orders.write');
 
   const total = useMemo(() => lines.reduce((s, l) => s + lineAmount(l, products ?? [], 'sales'), 0), [lines, products]);
   const newDebt = (debt?.currentDebt ?? 0) + total - (paidAmount ?? 0);
@@ -107,7 +107,7 @@ export default function SalesVouchersPage() {
       key: 'actions', header: '', align: 'right',
       cell: (v) => (
         <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-          {v.status === 'PENDING_APPROVAL' && writable && (
+          {v.status === 'PENDING_APPROVAL' && allowed(user, 'orders.approve') && (
             <Button size="sm" variant="secondary" icon={<CheckCircle className="size-3.5" />}
               loading={approve.isPending && approve.variables === v.id}
               onClick={() => approve.mutate(v.id, {
@@ -117,7 +117,7 @@ export default function SalesVouchersPage() {
               Duyệt đơn
             </Button>
           )}
-          {v.status === 'APPROVED' && v.shipmentStatus === 'PREPARING' && warehouseWritable && (
+          {v.status === 'APPROVED' && v.shipmentStatus === 'PREPARING' && allowed(user, 'shipments.dispatch') && (
             <Button size="sm" variant="secondary" icon={<Package className="size-3.5" />}
               loading={dispatch.isPending && dispatch.variables === v.shipmentId}
               onClick={() => v.shipmentId && dispatch.mutate(v.shipmentId, {
@@ -127,7 +127,7 @@ export default function SalesVouchersPage() {
               Xuất kho
             </Button>
           )}
-          {v.shipmentStatus === 'SHIPPED' && warehouseWritable && (
+          {v.shipmentStatus === 'SHIPPED' && allowed(user, 'shipments.deliver') && (
             <Button size="sm" variant="secondary" icon={<Truck className="size-3.5" />}
               loading={deliver.isPending && deliver.variables === v.shipmentId}
               onClick={() => v.shipmentId && deliver.mutate(v.shipmentId, {
