@@ -4,7 +4,7 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import prisma from '../../../config/prisma.js';
 import { authenticate, requireAction, requireRoles } from '../../../middleware/auth.middleware.js';
-import { AppError, BusinessRuleViolationError, NotFoundError } from '../../../middleware/error.middleware.js';
+import { AppError, NotFoundError } from '../../../middleware/error.middleware.js';
 import { activeAt, revisePrice, currentExportRatio, calculateExportPrice } from './pricing.service.js';
 import { readSkuViews } from './sku-view.service.js';
 
@@ -30,12 +30,6 @@ function route(handler: RequestHandler): RequestHandler {
       const message = error instanceof Error ? error.message : '';
       if (message.includes('SKU_IDENTITY_IN_USE')) {
         return next(new AppError('SKU đã có tồn kho hoặc chứng từ; không được đổi mặt hàng/đơn vị', 409, 'SKU_IDENTITY_IN_USE'));
-      }
-      if (message.includes('QD2_CAPACITY')) {
-        return next(new BusinessRuleViolationError('QD2', 'Đã đạt giới hạn số mặt hàng hoặc đơn vị tính'));
-      }
-      if (message.includes('INVALID_QD2_CONFIG')) {
-        return next(new AppError('Cấu hình QĐ2 không hợp lệ', 500, 'INVALID_QD2_CONFIG'));
       }
       if (message.includes('Promotion_effective_window')) {
         return next(new AppError('Ngày kết thúc phải sau ngày bắt đầu', 422, 'INVALID_PROMOTION_WINDOW'));

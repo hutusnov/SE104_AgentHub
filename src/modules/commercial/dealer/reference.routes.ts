@@ -2,9 +2,9 @@ import { Router, type RequestHandler } from 'express';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import prisma from '../../../config/prisma.js';
-import { authenticate, requireRoles, type AuthUser } from '../../../middleware/auth.middleware.js';
+import { authenticate, requireRoles } from '../../../middleware/auth.middleware.js';
 import { AppError, BusinessRuleViolationError, NotFoundError } from '../../../middleware/error.middleware.js';
-import { BusinessRulesService } from '../../rules/business-rules.service.js';
+
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 const tierBody = z.object({ name: text(200), maxDebt: z.number().int().min(0).max(2_147_483_647), isActive: z.boolean().optional() });
@@ -30,22 +30,6 @@ const route = (handler: RequestHandler): RequestHandler => (req, res, next) => {
     next(error);
   });
 };
-
-async function syncTierConfig(tx: Prisma.TransactionClient, actor: AuthUser) {
-  const rule = await tx.businessRule.findUnique({ where: { code: 'QD3' } });
-  if (!rule) throw new NotFoundError('Business rule', 'QD3');
-  let config: Record<string, unknown>;
-  try { config = JSON.parse(rule.value); }
-  catch { throw new AppError('Cấu hình QĐ3 không hợp lệ', 500, 'INVALID_QD3_CONFIG'); }
-  const tiers = await tx.dealerTier.findMany();
-  const value = { ...config, tierDebtLimits: Object.fromEntries(tiers.map(t => [t.name, t.maxDebt])) };
-  await tx.businessRule.update({ where: { id: rule.id }, data: {
-    value: JSON.stringify(value), lastUpdatedById: actor.id, lastUpdatedByRole: actor.role,
-    lastUpdateAction: 'UPDATE_DEALER_TIER', lastUpdatedAt: new Date(),
-    lastUpdateReason: 'Cập nhật danh mục loại đại lý',
-    lastUpdateDetails: JSON.stringify({ oldValue: config, newValue: value }),
-  } });
-}
 
 export function referenceRoutes() {
   const router = Router();
@@ -81,25 +65,24 @@ export function referenceRoutes() {
         const existing = key ? await tx.dealerTier.findUnique({ where: { id: key } }) : null;
         if (key && !existing) throw new NotFoundError('DealerTier', key);
         const data = input as Partial<z.infer<typeof tierBody>>;
-        if (existing && data.maxDebt !== undefined && data.maxDebt !== existing.maxDebt) {
-          throw new AppError('Đổi hạn mức qua /business-rules/QD3 để xác nhận giảm hạn mức', 409, 'USE_QD3_FOR_DEBT_LIMIT');
+        if (existing && data.maxDebt !== undefined && data.maxDebt < existing.maxDebt && req.query.confirmReduction !== 'true') {
+          throw new AppError('Cần xác nhận giảm hạn mức nợ', 409, 'DEBT_LIMIT_REDUCTION_CONFIRMATION_REQUIRED');
         }
-        const activates = method === 'post' ? data.isActive !== false : existing?.isActive === false && data.isActive === true;
-        if (activates) {
-          const rule = await tx.businessRule.findUnique({ where: { code: 'QD1' } });
-          const config = z.object({ maxDealerTypes: z.number().int().positive() })
-            .parse(rule ? JSON.parse(rule.value) : BusinessRulesService.getDefaultConfig('QD1'));
-          if (await tx.dealerTier.count({ where: { isActive: true } }) >= config.maxDealerTypes) {
-            throw new BusinessRuleViolationError('QD1', 'Đã đạt giới hạn số loại đại lý');
-          }
+        if (existing && data.maxDebt !== undefined && data.maxDebt < existing.maxDebt) {
+          const pending = await tx.salesOrder.groupBy({ by: ['dealerId'],
+            where: { dealer: { tierId: existing.id }, status: { in: ['APPROVED','PROCESSING','SHIPPED'] } },
+            _sum: { remainingAmount: true } });
+          const dealers = await tx.dealer.findMany({ where: { id: { in: pending.map(p => p.dealerId) } } });
+          const debt = new Map(dealers.map(item => [item.id, item.currentDebt]));
+          if (pending.some(p => (debt.get(p.dealerId) ?? 0) + (p._sum.remainingAmount ?? 0) > data.maxDebt!))
+            throw new BusinessRuleViolationError('QD3', 'Hạn mức mới ảnh hưởng đơn đã duyệt. Hãy xử lý đơn trước.');
         }
         const tier = method === 'delete' ? await tx.dealerTier.delete({ where: { id: key! } })
           : method === 'post' ? await tx.dealerTier.create({ data: input as z.infer<typeof tierBody> })
             : await tx.dealerTier.update({ where: { id: key! }, data });
-        await syncTierConfig(tx, req.user!);
         return tier;
       });
-      BusinessRulesService.invalidateCache('QD3');
+
       if (method === 'delete') { res.status(204).end(); return; }
       res.status(method === 'post' ? 201 : 200).json({ success: true, data: result });
     }));

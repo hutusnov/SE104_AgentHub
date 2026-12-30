@@ -74,16 +74,12 @@ const tiers: DealerTier[] = [
 
 const rules: BusinessRule[] = [
   {
-    id: 'r1', code: 'QD1', name: 'QĐ1 – Đại lý và quận', description: 'Số loại đại lý, số quận, số đại lý tối đa mỗi quận.',
-    value: { maxDealerTypes: 2, totalDistricts: 20, maxDealersPerDistrict: 4 }, isActive: true, updatedAt: daysAgo(30),
+    id: 'r1', code: 'QD1', name: 'QĐ1 – Đại lý và quận', description: 'Số đại lý tối đa mỗi quận.',
+    value: { maxDealersPerDistrict: 4 }, isActive: true, updatedAt: daysAgo(30),
   },
   {
-    id: 'r2', code: 'QD2', name: 'QĐ2 – Mặt hàng và đơn vị tính', description: 'Số mặt hàng và số đơn vị tính tối đa.',
-    value: { maxProductCount: 5, maxUnitCount: 3 }, isActive: true, updatedAt: daysAgo(30),
-  },
-  {
-    id: 'r3', code: 'QD3', name: 'QĐ3 – Hạn mức nợ và giá xuất', description: 'Hạn mức nợ từng loại đại lý; đơn giá xuất = đơn giá nhập × tỷ lệ.',
-    value: { tierDebtLimits: { 'Loại 1': 10_000_000, 'Loại 2': 5_000_000 }, exportPriceRatio: 1.02 }, isActive: true, updatedAt: daysAgo(30),
+    id: 'r3', code: 'QD3', name: 'QĐ3 – Tỷ lệ tính giá xuất', description: 'Đơn giá xuất = đơn giá nhập × tỷ lệ.',
+    value: { exportPriceRatio: 1.02 }, isActive: true, updatedAt: daysAgo(30),
   },
   {
     id: 'r5', code: 'QD5', name: 'QĐ5 – Thu tiền', description: 'Số tiền thu không vượt quá số tiền đại lý đang nợ.',
@@ -140,7 +136,7 @@ const nextCode = (p: keyof typeof counters) => `${p}${String(++counters[p]).padS
 const getDealer = (id: string) => dealers.find((d) => d.id === id);
 const exportRatio = () => (rules.find((r) => r.code === 'QD3')!.value.exportPriceRatio as number) ?? 1.02;
 const tierLimit = (tierName: string) =>
-  ((rules.find((r) => r.code === 'QD3')!.value.tierDebtLimits as Record<string, number>)[tierName] ?? 0);
+  tiers.find(t => t.name === tierName)?.maxDebt ?? 0;
 
 function addLedger(dealerId: string, type: DebtLedgerEntry['transactionType'], refCode: string, debit: number, credit: number, at: number, notes?: string) {
   const dealer = getDealer(dealerId)!;
@@ -327,21 +323,10 @@ function validateRule(code: string, v: any): MockResponse | null {
   const posInt = (x: unknown) => Number.isInteger(x) && (x as number) > 0;
   const bad = (m: string) => fail(400, 'VALIDATION_ERROR', m, [{ path: 'value', message: m }]);
   if (code === 'QD1') {
-    if (!posInt(v.maxDealerTypes) || !posInt(v.totalDistricts) || !posInt(v.maxDealersPerDistrict)) return bad('Các giá trị QĐ1 phải là số nguyên dương');
+    if (!posInt(v.maxDealersPerDistrict)) return bad('Các giá trị QĐ1 phải là số nguyên dương');
     const worst = districts.map((d) => ({ d, n: districtCount(d.id) })).sort((a, b) => b.n - a.n)[0]!;
     if (worst.n > v.maxDealersPerDistrict) return fail(422, 'RULE_VIOLATION_QD1', `${worst.d.name} hiện có ${worst.n} đại lý, vượt số tối đa mới`);
-    if (v.maxDealerTypes < tiers.length) return fail(422, 'RULE_VIOLATION_QD1', 'Không thể giảm số loại đại lý khi còn loại đang được sử dụng');
-  } else if (code === 'QD2') {
-    if (!posInt(v.maxProductCount) || !posInt(v.maxUnitCount)) return bad('Các giá trị QĐ2 phải là số nguyên dương');
-    if (v.maxProductCount < products.length) return fail(422, 'RULE_VIOLATION_QD2', `Hiện có ${products.length} mặt hàng đang sử dụng, không thể giảm xuống ${v.maxProductCount}`);
-    const units = new Set(products.map((p) => p.unit)).size;
-    if (v.maxUnitCount < units) return fail(422, 'RULE_VIOLATION_QD2', `Hiện có ${units} đơn vị tính đang sử dụng, không thể giảm xuống ${v.maxUnitCount}`);
   } else if (code === 'QD3') {
-    const limits = v.tierDebtLimits as Record<string, number> | undefined;
-    if (!limits || Object.values(limits).some((x) => !Number.isInteger(x) || x < 0)) return bad('Hạn mức nợ phải là số nguyên không âm');
-    const configuredTiers = Object.keys(limits).sort().join('|');
-    const currentTiers = tiers.map((tier) => tier.name).sort().join('|');
-    if (configuredTiers !== currentTiers) return bad('Phải khai báo hạn mức cho đúng các loại đại lý hiện có');
     if (!(typeof v.exportPriceRatio === 'number' && v.exportPriceRatio > 0)) return bad('Tỷ lệ giá xuất phải lớn hơn 0');
   }
   return null;
@@ -492,10 +477,6 @@ on('PATCH', '/business-rules/:id', (c) => {
   const v = c.body?.value ?? {};
   const err = validateRule(rule.code, v);
   if (err) return err;
-  const lowered = rule.code === 'QD3' && tiers.some((tier) => (v.tierDebtLimits as Record<string, number>)[tier.name] < tier.maxDebt);
-  if (lowered && c.body?.confirmDebtLimitReduction !== true) {
-    return fail(409, 'DEBT_LIMIT_REDUCTION_CONFIRMATION_REQUIRED', 'Việc giảm hạn mức nợ cần được xác nhận rõ ràng trước khi áp dụng.');
-  }
   rule.value = v; rule.updatedAt = new Date().toISOString();
   rule.lastUpdatedAt = rule.updatedAt;
   rule.lastUpdateAction = 'UPDATE_BUSINESS_RULE';
@@ -503,7 +484,6 @@ on('PATCH', '/business-rules/:id', (c) => {
   rule.lastUpdatedBy = { id: c.user!.id, fullName: c.user!.fullName, email: c.user!.email, role: c.user!.role };
   rule.lastUpdatedByRole = c.user!.role;
   rule.lastUpdateDetails = { ruleCode: rule.code, newValue: v };
-  if (rule.code === 'QD3') tiers.forEach((t) => { t.maxDebt = (v.tierDebtLimits as Record<string, number>)[t.name] ?? t.maxDebt; });
   return ok(rule);
 });
 

@@ -6,6 +6,8 @@ import { UserRole } from '../../config/constants.js';
 import { FulfillmentService } from './fulfillment.service.js';
 import { idSchema, listQuerySchema, orderSchema, receiptSchema, warehouseSchema } from './fulfillment.schema.js';
 
+import { z } from 'zod';
+const reason = z.string().trim().min(1).max(500);
 const router = Router();
 const asyncRoute: (handler: RequestHandler) => RequestHandler = (handler) => (req, res, next) => {
   Promise.resolve().then(() => handler(req, res, next)).catch(next);
@@ -69,6 +71,16 @@ router.post(['/sales-orders', '/sales-vouchers'], requireAction('orders.write', 
   res.status(201).json({ success: true, data: order });
 }));
 
+router.post('/purchase-receipts/:id/cancel', requireAction('purchase.write', UserRole.ADMIN, UserRole.WAREHOUSE), asyncRoute(async (req, res) => {
+  res.json({ success: true, data: await FulfillmentService.cancelReceipt(idFrom(req), req.user!.id, reason.parse(req.body.reason)) });
+}));
+
+router.patch(['/sales-orders/:id', '/sales-vouchers/:id'], requireAction('orders.write', UserRole.ADMIN, UserRole.SALES), asyncRoute(async (req, res) => {
+  if (req.user!.role === 'DEALER') throw new ForbiddenError('Chỉ nhân viên được sửa phiếu');
+  const input = orderSchema.parse(req.body);
+  res.json({ success: true, data: await FulfillmentService.createOrder(input, req.user!.id, idFrom(req)) });
+}));
+
 router.get('/sales-orders/:id', requireRoles(UserRole.ADMIN, UserRole.SALES, UserRole.WAREHOUSE, UserRole.ACCOUNTANT, UserRole.DEALER), asyncRoute(async (req, res) => {
   const order = await FulfillmentService.getOrder(idFrom(req), req.user!.role === UserRole.DEALER ? req.user!.dealerId ?? '' : undefined);
   res.json({ success: true, data: order });
@@ -79,7 +91,7 @@ router.post('/sales-orders/:id/approve', requireAction('orders.approve', UserRol
 }));
 
 router.post('/sales-orders/:id/cancel', requireAction('orders.cancel', UserRole.ADMIN, UserRole.SALES), asyncRoute(async (req, res) => {
-  res.json({ success: true, data: await FulfillmentService.cancelOrder(idFrom(req), req.user!.id) });
+  res.json({ success: true, data: await FulfillmentService.cancelOrder(idFrom(req), req.user!.id, reason.optional().parse(req.body?.reason)) });
 }));
 
 router.post('/shipments/:id/dispatch', requireAction('shipments.dispatch', UserRole.ADMIN, UserRole.WAREHOUSE), asyncRoute(async (req, res) => {

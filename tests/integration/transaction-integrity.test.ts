@@ -89,5 +89,32 @@ describe('Cross-flow integrity (BM2, BM3, BM5)', () => {
     expect((await pay(settle, before - 10000)).status).toBe(201);
     expect((await pay(settle, before - 10000)).status).toBe(409);
     expect((await dealer()).currentDebt).toBe(0);
+    const payment = await prisma.payment.findUniqueOrThrow({ where: { requestId: settle } });
+    const cancel = () => post('payments/' + payment.id + '/cancel', { reason: 'Nhập nhầm' });
+    expect((await Promise.all([cancel(), cancel()])).map(r => r.status).sort()).toEqual([200,400]);
+    expect((await dealer()).currentDebt).toBe(before - 10000);
+    const open = await prisma.invoice.aggregate({ where: { dealerId }, _sum: { remainingAmount: true } });
+    expect(open._sum.remainingAmount).toBe(before - 10000);
+  });
+
+  it('BM2/BM3 protects reserved stock and releases it once on cancellation', async () => {
+    const initial = await stock();
+    const receipt = (await receive(randomUUID())).body.data;
+    const cancel = () => post('purchase-receipts/' + receipt.id + '/cancel', { reason: 'Sai giá' });
+    const input = { warehouseId, dealerId, items: [{ skuId, quantity: 1 }] };
+    const id = (await post('sales-orders', input)).body.data.id;
+    const edit = () => request(app).patch('/api/v1/sales-orders/' + id)
+      .set('Authorization','Bearer ' + token).send({ ...input, items: [{ skuId, quantity: 2 }] });
+    expect((await edit()).body.data.items[0].quantity).toBe(2);
+    expect((await post('sales-orders/' + id + '/approve')).status).toBe(200);
+    expect((await edit()).status).toBe(400);
+    const inv = await prisma.inventory.findFirstOrThrow({ where: { warehouseId, skuId } });
+    await prisma.inventory.update({ where: { id: inv.id }, data: { onHand: inv.reserved } });
+    try { expect((await cancel()).status).toBe(400); }
+    finally { await prisma.inventory.update({ where: { id: inv.id }, data: { onHand: inv.onHand } }); }
+    expect((await post('sales-orders/' + id + '/cancel', { reason: 'Sai số lượng' })).status).toBe(200);
+    expect((await prisma.inventory.findUniqueOrThrow({ where: { id: inv.id } })).reserved).toBe(inv.reserved - 2);
+    expect((await Promise.all([cancel(),cancel()])).map(r => r.status).sort()).toEqual([200,400]);
+    expect(await stock()).toBe(initial);
   });
 });

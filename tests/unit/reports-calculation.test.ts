@@ -1,9 +1,14 @@
+import prisma from '../../src/config/prisma.js';
 import { describe, it, expect } from 'vitest';
 import { ReportService } from '../../src/modules/finance/reports/report.service.js';
 
 describe('Unit Test: Financial Reports Logic (BM6.1 & BM6.2)', () => {
   it('BM6.1-01: Tính toán đúng tỷ lệ phần trăm doanh số và tổng cộng', async () => {
+    const dealer = await prisma.dealer.findFirstOrThrow();
+    const order = await prisma.salesOrder.create({ data: { dealerId: dealer.id, orderNumber: 'BM61-TEST',
+      totalAmount: 200, remainingAmount: 200, issueDate: new Date('2026-09-12'), status: 'COMPLETED' } });
     const report = await ReportService.getSalesReport(9, 2026);
+    await prisma.salesOrder.delete({ where: { id: order.id } });
 
     expect(report.title).toContain('BM6.1 - BÁO CÁO DOANH SỐ THÁNG 9/2026');
     expect(report.month).toBe(9);

@@ -20,6 +20,9 @@ export default function PaymentsPage() {
   const { data, isLoading, error } = usePayments(page);
 
   const columns: Column<Payment>[] = [
+    { key: 'cancel', header: 'Xử lý', cell: (p) => p.cancelledAt
+      ? <span className="text-danger" title={p.cancelReason ?? ''}>Đã hủy</span>
+      : allowed(user, 'payments.write') ? <CancelVoucher path={`/payments/${p.id}`} code={p.receiptNumber} effect="Khôi phục dư nợ và các khoản phân bổ trên hóa đơn." /> : 'Đã ghi nhận' },
     { key: 'no', header: 'Số phiếu', cell: (p) => <span className="font-mono text-xs font-semibold">{p.receiptNumber}</span> },
     { key: 'date', header: 'Ngày thu', cell: (p) => formatDate(p.paymentDate) },
     {
@@ -58,3 +61,5 @@ export default function PaymentsPage() {
     </>
   );
 }
+
+import { CancelVoucher } from '../vouchers/CancelVoucher';

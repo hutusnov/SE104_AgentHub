@@ -7,14 +7,13 @@ export const useRules = () => useQuery({ queryKey: ['rules'], queryFn: async () 
 export function useUpdateRule() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (p: { code: string; value: Record<string, unknown>; changeReason?: string; confirmDebtLimitReduction?: boolean }) =>
+    mutationFn: async (p: { code: string; value: Record<string, unknown>; changeReason?: string }) =>
       (await api.patch<BusinessRule>(`/business-rules/${p.code}`, {
         value: p.value,
         changeReason: p.changeReason,
-        confirmDebtLimitReduction: p.confirmDebtLimitReduction,
       })).data,
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['rules'] });
+      qc.invalidateQueries();
       qc.invalidateQueries({ queryKey: ['tiers'] });
     },
   });

@@ -12,6 +12,7 @@ export type Feature =
   | 'staff'
   | 'reports'
   | 'orders.write'
+  | 'orders.cancel'
   | 'orders.approve'
   | 'purchase.write'
   | 'shipments.dispatch'
@@ -30,14 +31,14 @@ export type Feature =
   | 'rules'
   | 'rules.write'
   | 'catalog'
-  | 'catalog.write'
-  | 'returns';
+  | 'catalog.write';
 
 /** Ma trận quyền giao diện — backend vẫn là nơi kiểm tra quyền thật sự. */
 const MATRIX: Record<Feature, UserRole[]> = {
   staff: ['ADMIN'],
   reports: ['ADMIN', 'SALES', 'ACCOUNTANT'],
   'orders.write': ['ADMIN', 'SALES'],
+  'orders.cancel': ['ADMIN', 'SALES'],
   'orders.approve': ['ADMIN', 'SALES'],
   'purchase.write': ['ADMIN', 'WAREHOUSE'],
   'shipments.dispatch': ['ADMIN', 'WAREHOUSE'],
@@ -57,12 +58,11 @@ const MATRIX: Record<Feature, UserRole[]> = {
   'rules.write': ['ADMIN'],
   catalog: ['ADMIN', 'SALES', 'WAREHOUSE', 'ACCOUNTANT'],
   'catalog.write': ['ADMIN'],
-  returns: ['ADMIN', 'SALES', 'WAREHOUSE', 'ACCOUNTANT'],
 };
 
 export const can = (role: UserRole | undefined, feature: Feature) => !!role && MATRIX[feature].includes(role);
 const customizable: Feature[] = [
-  'orders.write', 'orders.approve', 'purchase.write', 'purchase-receipts',
+  'orders.write', 'orders.approve', 'orders.cancel', 'purchase.write', 'purchase-receipts',
   'shipments.dispatch', 'shipments.deliver', 'payments', 'payments.write',
   'invoices', 'reports.sales', 'reports.debt', 'dealers.write',
 ];

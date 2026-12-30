@@ -10,7 +10,6 @@ const router = Router();
 const updateRuleSchema = z.object({
   value: z.record(z.any()),
   changeReason: z.string().optional(),
-  confirmDebtLimitReduction: z.boolean().optional(),
 });
 
 // GET /api/v1/business-rules - View all rules (Admin, Accountant, Sales, Warehouse)
@@ -29,6 +28,10 @@ router.get('/', authenticate, async (req: Request, res: Response, next: NextFunc
 // GET /api/v1/business-rules/:code - Get single rule configuration
 router.get('/:code', authenticate, async (req: Request, res: Response, next: NextFunction) => {
   try {
+    if (!['QD1','QD3'].includes(req.params.code)) {
+      res.status(404).json({ success: false, message: 'Không có tham số này' });
+      return;
+    }
     const config = await BusinessRulesService.getRuleConfig(req.params.code);
     res.json({
       success: true,
@@ -51,14 +54,13 @@ router.patch(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { code } = req.params;
-      const { value, changeReason, confirmDebtLimitReduction } = req.body;
+      const { value, changeReason } = req.body;
 
       const updated = await BusinessRulesService.updateRuleConfig(
         code,
         value,
         { id: req.user!.id, role: req.user!.role },
         changeReason,
-        { confirmDebtLimitReduction },
       );
 
       res.json({

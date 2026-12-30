@@ -29,9 +29,13 @@ export class CreditService {
       throw new NotFoundError('Đại lý', dealerId);
     }
 
+    const committed = (await prisma.salesOrder.aggregate({
+      where: { dealerId: dealer.id, status: { in: ['APPROVED', 'PROCESSING', 'SHIPPED'] } },
+      _sum: { remainingAmount: true },
+    }))._sum.remainingAmount ?? 0;
     const maxDebtAllowed = await BusinessRulesService.getQD3DebtLimit(dealer.tier);
-    const expectedDebt = dealer.currentDebt + orderAmount;
-    const remainingCredit = Math.max(0, maxDebtAllowed - dealer.currentDebt);
+    const expectedDebt = dealer.currentDebt + committed + orderAmount;
+    const remainingCredit = Math.max(0, maxDebtAllowed - dealer.currentDebt - committed);
     const allowed = expectedDebt <= maxDebtAllowed;
 
     let reason: string | undefined;

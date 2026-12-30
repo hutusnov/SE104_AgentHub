@@ -31,7 +31,6 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
       { to: '/products', label: 'Hàng hóa & Tồn kho', hint: 'Inventory', icon: Boxes, feature: 'products' },
       { to: '/purchase-receipts', label: 'Phiếu nhập hàng', hint: 'Purchase · BM2', icon: FileDown, feature: 'purchase-receipts' },
       { to: '/sales-vouchers', label: 'Phiếu xuất hàng', hint: 'Sales · BM3', icon: FileUp, feature: 'sales-vouchers' },
-      { to: '/returns', label: 'Hoàn trả hàng', hint: 'Returns · BM6', icon: PackageSearch, feature: 'returns' },
     ],
   },
   {
@@ -45,6 +44,7 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
   {
     group: 'Danh mục',
     items: [
+      { to: '/catalog/districts', label: 'Quận', hint: 'Tiếp nhận · QĐ1', icon: Tag, feature: 'staff' },
       { to: '/catalog/dealer-tiers', label: 'Loại đại lý', hint: 'Dealer tiers · QĐ1', icon: Tag, feature: 'catalog' },
       { to: '/catalog/products', label: 'Mặt hàng', hint: 'Products · QĐ2', icon: Layers, feature: 'catalog' },
       { to: '/catalog/units', label: 'Đơn vị tính', hint: 'Units · QĐ2', icon: Ruler, feature: 'catalog' },
@@ -54,7 +54,7 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
     group: 'Hệ thống',
     items: [
       { to: '/staff', label: 'Nhân viên & phân quyền', hint: 'Tài khoản nội bộ', icon: Store, feature: 'staff' },
-      { to: '/rules', label: 'Quy định', hint: 'Rules · QĐ7', icon: Settings2, feature: 'rules' },
+      { to: '/rules', label: 'Tham số', hint: 'Rules · QĐ7', icon: Settings2, feature: 'rules' },
     ],
   },
 ];

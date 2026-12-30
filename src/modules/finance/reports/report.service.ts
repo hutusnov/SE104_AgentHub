@@ -72,14 +72,13 @@ export class ReportService {
   public static async getSalesReport(month: number, year: number): Promise<SalesReportResult> {
     const { startDate, endDate } = vietnamMonthBounds(month, year);
 
-    // Lấy tất cả các hóa đơn (phiếu xuất) trong tháng
-    const invoices = await prisma.invoice.findMany({
+    const invoices = await prisma.salesOrder.findMany({
       where: {
         issueDate: {
           gte: startDate,
           lt: endDate,
         },
-        status: { not: 'CANCELLED' },
+        status: 'COMPLETED',
       },
       include: {
         dealer: {
@@ -167,14 +166,15 @@ export class ReportService {
   public static async getDebtReport(month: number, year: number): Promise<DebtReportResult> {
     const { startDate, endDate } = vietnamMonthBounds(month, year);
 
-    // Lấy tất cả đại lý
-    const dealers = await prisma.dealer.findMany({
-      include: {
-        district: true,
-        tier: true,
-      },
-      orderBy: { name: 'asc' },
-    });
+    const [dealers, before, during] = await prisma.$transaction([
+      prisma.dealer.findMany({ include: { district: true, tier: true }, orderBy: { name: 'asc' } }),
+      prisma.debtLedger.groupBy({ by: ['dealerId'], orderBy: { dealerId: 'asc' }, where: { createdAt: { lt: startDate } },
+        _sum: { debitAmount: true, creditAmount: true } }),
+      prisma.debtLedger.groupBy({ by: ['dealerId'], orderBy: { dealerId: 'asc' }, where: { createdAt: { gte: startDate, lt: endDate } },
+        _sum: { debitAmount: true, creditAmount: true } }),
+    ], { isolationLevel: 'RepeatableRead' });
+    const opening = new Map(before.map(row => [row.dealerId, row._sum]));
+    const period = new Map(during.map(row => [row.dealerId, row._sum]));
 
     let totalOpeningDebt = 0;
     let totalIncurredDebit = 0;
@@ -184,40 +184,15 @@ export class ReportService {
     const rawRows: Array<Omit<DebtReportRow, 'stt'>> = [];
 
     for (const dealer of dealers) {
-      // 1. Tính Nợ đầu kỳ: Lấy số dư của giao dịch cuối cùng trước ngày bắt đầu tháng
-      const lastEntryBeforeStart = await prisma.debtLedger.findFirst({
-        where: {
-          dealerId: dealer.id,
-          createdAt: { lt: startDate },
-        },
-        orderBy: { createdAt: 'desc' },
-      });
-
-      const openingDebt = lastEntryBeforeStart ? lastEntryBeforeStart.currentBalance : 0;
-
-      // 2. Tính Phát sinh trong tháng: Tổng debit (tăng nợ) và tổng credit (giảm nợ)
-      const ledgerEntriesInMonth = await prisma.debtLedger.findMany({
-        where: {
-          dealerId: dealer.id,
-          createdAt: {
-            gte: startDate,
-            lt: endDate,
-          },
-        },
-      });
-
-      let incurredDebit = 0;
-      let incurredCredit = 0;
-      for (const entry of ledgerEntriesInMonth) {
-        incurredDebit += entry.debitAmount;
-        incurredCredit += entry.creditAmount;
-      }
-
+      const prior = opening.get(dealer.id);
+      const openingDebt = (prior?.debitAmount ?? 0) - (prior?.creditAmount ?? 0);
+      const incurredDebit = period.get(dealer.id)?.debitAmount ?? 0;
+      const incurredCredit = period.get(dealer.id)?.creditAmount ?? 0;
       const incurredDebt = incurredDebit - incurredCredit;
       const closingDebt = openingDebt + incurredDebit - incurredCredit;
 
       // Chỉ đưa vào báo cáo nếu đại lý có nợ đầu > 0, phát sinh > 0 hoặc nợ cuối > 0 (hoặc tất cả đại lý)
-      if (openingDebt > 0 || incurredDebit > 0 || incurredCredit > 0 || closingDebt > 0 || dealer.status === 'ACTIVE') {
+      if (openingDebt !== 0 || incurredDebit > 0 || incurredCredit > 0 || closingDebt > 0 || dealer.status === 'ACTIVE') {
         totalOpeningDebt += openingDebt;
         totalIncurredDebit += incurredDebit;
         totalIncurredCredit += incurredCredit;

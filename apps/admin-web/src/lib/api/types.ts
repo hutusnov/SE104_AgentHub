@@ -98,6 +98,8 @@ export interface DealerQuery {
 export type PaymentMethod = 'CASH' | 'BANK_TRANSFER';
 
 export interface Payment {
+  cancelledAt?: string | null;
+  cancelReason?: string | null;
   id: string;
   receiptNumber: string;
   dealerId: string;
@@ -152,6 +154,7 @@ export interface DebtLedgerEntry {
 }
 
 export interface DealerDebtSummary {
+  committed?: number;
   dealer: {
     id: string;
     code: string;
@@ -270,6 +273,8 @@ export interface VoucherLine {
 }
 
 export interface PurchaseReceipt {
+  cancelledAt?: string | null;
+  cancelReason?: string | null;
   id: string;
   code: string;         // receiptNumber
   date: string;         // receivedAt
@@ -281,6 +286,7 @@ export interface PurchaseReceipt {
 }
 
 export interface SalesVoucher {
+  warehouseId?: string;
   id: string;
   code: string;
   date: string;
