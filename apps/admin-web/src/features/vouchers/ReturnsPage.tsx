@@ -7,7 +7,7 @@ import { DataTable, Pagination, type Column } from '@/components/ui/DataTable';
 import { Overlay } from '@/components/ui/Overlay';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/api/errors';
-import { formatDate, formatVnd } from '@/lib/format';
+import { formatDate } from '@/lib/format';
 import { useApproveReturn, useRejectReturn, useReceiveReturn, useReturns } from './api';
 
 type ReturnItem = { id: string; productName: string; unit: string; quantity: number; amount: number };
