@@ -28,6 +28,28 @@ describe('P3 catalog, QD2 and versioned pricing', () => {
     categoryId = (await prisma.category.create({ data: { code: 'P3-TEST', name: 'P3 catalog test' } })).id;
   });
 
+  it('lets Admin create and rename categories, rejects duplicates and keeps links intact', async () => {
+    const admin = generateToken(await prisma.user.findUniqueOrThrow({ where: { email: 'admin@agenthub.vn' } }));
+    const product = await prisma.product.findUniqueOrThrow({ where: { code: 'SP001' }, include: { category: true } });
+    expect(product.category.code).toBe('CAT-LAMMAT');
+    const created = await post('categories', { code: 'CAT-EDIT', name: 'Danh mục thử' }, admin);
+    expect(created.status).toBe(201);
+    const id = created.body.data.id;
+    const patch = (token: string, name: string) => request(app).patch('/api/v1/categories/' + id)
+      .auth(token, { type: 'bearer' }).send({ name });
+    try {
+      await patch(dealer, 'Không cho phép').expect(403);
+      await patch(admin, 'THIẾT BỊ   LÀM MÁT').expect(409);
+      await prisma.product.update({ where: { id: product.id }, data: { categoryId: id } });
+      const updated = await patch(admin, 'Danh mục đã sửa').expect(200);
+      expect(updated.body.data).toMatchObject({ id, name: 'Danh mục đã sửa' });
+      expect((await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).categoryId).toBe(id);
+    } finally {
+      await prisma.product.update({ where: { id: product.id }, data: { categoryId: product.categoryId } });
+      await prisma.category.delete({ where: { id } });
+    }
+  });
+
   afterAll(async () => {
     if (skuId) {
       await prisma.promotion.deleteMany({ where: { skuId } });
