@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { api, setUnauthorizedHandler, tokenStore } from '@/lib/api/client';
 import type { AuthUser, LoginResult } from '@/lib/api/types';
 import { ApiError } from '@/lib/api/errors';
@@ -17,10 +18,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const cache = useQueryClient();
   const logout = useCallback(() => {
     tokenStore.clear();
+    cache.clear();
     setUser(null);
-  }, []);
+  }, [cache]);
 
   useEffect(() => {
     setUnauthorizedHandler(logout);

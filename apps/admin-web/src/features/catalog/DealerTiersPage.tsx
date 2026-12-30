@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pencil, Plus, Power, PowerOff } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
-import { can } from '@/auth/permissions';
+import { allowed } from '@/auth/permissions';
 import { Button } from '@/components/ui/Button';
 import { Badge, Card, PageHeader } from '@/components/ui/Card';
 import { DataTable, type Column } from '@/components/ui/DataTable';
@@ -19,7 +19,7 @@ export default function DealerTiersPage() {
   const [includeInactive, setIncludeInactive] = useState(false);
   const [editing, setEditing] = useState<DealerTier | 'new' | null>(null);
   const { data, isLoading, error } = useDealerTiers(includeInactive);
-  const writable = can(user?.role, 'catalog.write');
+  const writable = allowed(user, 'catalog.write');
 
   const columns: Column<DealerTier>[] = [
     { key: 'name', header: 'Tên loại', cell: (t) => <span className="font-medium">{t.name}</span> },

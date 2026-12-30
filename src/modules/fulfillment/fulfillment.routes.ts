@@ -1,6 +1,6 @@
 import { checkName, checkOrder } from '../duplicate-check.js';
 import { Router, type RequestHandler } from 'express';
-import { authenticate, requireRoles } from '../../middleware/auth.middleware.js';
+import { authenticate, requireAction, requireRoles } from '../../middleware/auth.middleware.js';
 import { ForbiddenError } from '../../middleware/error.middleware.js';
 import { UserRole } from '../../config/constants.js';
 import { FulfillmentService } from './fulfillment.service.js';
@@ -42,13 +42,13 @@ router.get('/inventory/movements', requireRoles(UserRole.ADMIN, UserRole.SALES, 
   res.json({ success: true, data: result.items, pagination: result.pagination });
 }));
 
-router.get('/purchase-receipts', requireRoles(UserRole.ADMIN, UserRole.WAREHOUSE, UserRole.ACCOUNTANT), asyncRoute(async (req, res) => {
+router.get('/purchase-receipts', requireAction('purchase-receipts', UserRole.ADMIN, UserRole.WAREHOUSE, UserRole.ACCOUNTANT), asyncRoute(async (req, res) => {
   const query = parseList(req);
   const result = await FulfillmentService.listReceipts(query);
   res.json({ success: true, data: result.items, pagination: result.pagination });
 }));
 
-router.post('/purchase-receipts', requireRoles(UserRole.ADMIN, UserRole.WAREHOUSE), asyncRoute(async (req, res) => {
+router.post('/purchase-receipts', requireAction('purchase.write', UserRole.ADMIN, UserRole.WAREHOUSE), asyncRoute(async (req, res) => {
   const receipt = await FulfillmentService.receiveStock(receiptSchema.parse(req.body), req.user!.id);
   res.status(201).json({ success: true, data: receipt });
 }));
@@ -60,7 +60,7 @@ router.get(['/sales-orders', '/sales-vouchers'], requireRoles(UserRole.ADMIN, Us
   res.json({ success: true, data: result.items, pagination: result.pagination });
 }));
 
-router.post(['/sales-orders', '/sales-vouchers'], requireRoles(UserRole.ADMIN, UserRole.SALES, UserRole.DEALER), asyncRoute(async (req, res) => {
+router.post(['/sales-orders', '/sales-vouchers'], requireAction('orders.write', UserRole.ADMIN, UserRole.SALES, UserRole.DEALER), asyncRoute(async (req, res) => {
   const input = orderSchema.parse(req.body);
   if (req.user!.role === UserRole.DEALER && req.user!.dealerId !== input.dealerId) throw new ForbiddenError('Đại lý chỉ được tạo đơn cho chính mình');
   if (req.user!.role === UserRole.DEALER && input.paidAmount > 0) throw new ForbiddenError('Chỉ nhân viên được ghi nhận số tiền trả ngay');
@@ -74,15 +74,15 @@ router.get('/sales-orders/:id', requireRoles(UserRole.ADMIN, UserRole.SALES, Use
   res.json({ success: true, data: order });
 }));
 
-router.post('/sales-orders/:id/approve', requireRoles(UserRole.ADMIN, UserRole.SALES), asyncRoute(async (req, res) => {
+router.post('/sales-orders/:id/approve', requireAction('orders.approve', UserRole.ADMIN, UserRole.SALES), asyncRoute(async (req, res) => {
   res.json({ success: true, data: await FulfillmentService.approveOrder(idFrom(req), req.user!.id) });
 }));
 
-router.post('/sales-orders/:id/cancel', requireRoles(UserRole.ADMIN, UserRole.SALES), asyncRoute(async (req, res) => {
+router.post('/sales-orders/:id/cancel', requireAction('orders.cancel', UserRole.ADMIN, UserRole.SALES), asyncRoute(async (req, res) => {
   res.json({ success: true, data: await FulfillmentService.cancelOrder(idFrom(req), req.user!.id) });
 }));
 
-router.post('/shipments/:id/dispatch', requireRoles(UserRole.ADMIN, UserRole.WAREHOUSE), asyncRoute(async (req, res) => {
+router.post('/shipments/:id/dispatch', requireAction('shipments.dispatch', UserRole.ADMIN, UserRole.WAREHOUSE), asyncRoute(async (req, res) => {
   res.json({ success: true, data: await FulfillmentService.dispatchShipment(idFrom(req), req.user!.id) });
 }));
 
@@ -90,7 +90,7 @@ router.get('/shipments/:id', requireRoles(UserRole.ADMIN, UserRole.SALES, UserRo
   res.json({ success: true, data: await FulfillmentService.getShipment(idFrom(req)) });
 }));
 
-router.post('/shipments/:id/deliver', requireRoles(UserRole.ADMIN, UserRole.WAREHOUSE), asyncRoute(async (req, res) => {
+router.post('/shipments/:id/deliver', requireAction('shipments.deliver', UserRole.ADMIN, UserRole.WAREHOUSE), asyncRoute(async (req, res) => {
   res.json({ success: true, data: await FulfillmentService.deliverShipment(idFrom(req), req.user!.id) });
 }));
 
@@ -101,7 +101,7 @@ router.get('/returns', requireRoles(UserRole.ADMIN, UserRole.SALES, UserRole.WAR
   res.json({ success: true, data: result.items, pagination: result.pagination });
 }));
 
-router.post('/returns', requireRoles(UserRole.ADMIN, UserRole.SALES, UserRole.DEALER), asyncRoute(async (req, res) => {
+router.post('/returns', requireAction('returns.write', UserRole.ADMIN, UserRole.SALES, UserRole.DEALER), asyncRoute(async (req, res) => {
   const input = returnSchema.parse(req.body);
   if (req.user!.role === UserRole.DEALER) {
     const order = await FulfillmentService.getOrder(input.salesOrderId, req.user!.dealerId ?? '');
@@ -110,15 +110,15 @@ router.post('/returns', requireRoles(UserRole.ADMIN, UserRole.SALES, UserRole.DE
   res.status(201).json({ success: true, data: await FulfillmentService.createReturn(input, req.user!.id) });
 }));
 
-router.post('/returns/:id/approve', requireRoles(UserRole.ADMIN, UserRole.SALES), asyncRoute(async (req, res) => {
+router.post('/returns/:id/approve', requireAction('returns.approve', UserRole.ADMIN, UserRole.SALES), asyncRoute(async (req, res) => {
   res.json({ success: true, data: await FulfillmentService.approveReturn(idFrom(req), req.user!.id) });
 }));
 
-router.post('/returns/:id/reject', requireRoles(UserRole.ADMIN, UserRole.SALES), asyncRoute(async (req, res) => {
+router.post('/returns/:id/reject', requireAction('returns.approve', UserRole.ADMIN, UserRole.SALES), asyncRoute(async (req, res) => {
   res.json({ success: true, data: await FulfillmentService.rejectReturn(idFrom(req), req.user!.id) });
 }));
 
-router.post('/returns/:id/receive', requireRoles(UserRole.ADMIN, UserRole.WAREHOUSE), asyncRoute(async (req, res) => {
+router.post('/returns/:id/receive', requireAction('returns.receive', UserRole.ADMIN, UserRole.WAREHOUSE), asyncRoute(async (req, res) => {
   res.json({ success: true, data: await FulfillmentService.receiveReturn(idFrom(req), req.user!.id) });
 }));
 

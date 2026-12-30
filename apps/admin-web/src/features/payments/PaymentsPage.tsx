@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
-import { can } from '@/auth/permissions';
+import { allowed } from '@/auth/permissions';
 import { Button } from '@/components/ui/Button';
 import { Badge, Card, PageHeader } from '@/components/ui/Card';
 import { DataTable, Pagination, type Column } from '@/components/ui/DataTable';
@@ -43,7 +43,7 @@ export default function PaymentsPage() {
         title="Thu tiền & Công nợ"
         description="Phiếu thu tiền (BM5). Chọn một đại lý trong danh sách để xem chi tiết công nợ."
         actions={
-          can(user?.role, 'payments.write') && (
+          allowed(user, 'payments.write') && (
             <Button icon={<Plus className="size-4" />} onClick={() => setOpen(true)}>
               Lập phiếu thu
             </Button>

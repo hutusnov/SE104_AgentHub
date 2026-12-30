@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { ReportController } from './report.controller.js';
-import { authenticate, requireRoles } from '../../../middleware/auth.middleware.js';
+import { authenticate, requireAction } from '../../../middleware/auth.middleware.js';
 import { validateRequest } from '../../../middleware/validate.middleware.js';
 import { reportQuerySchema } from './report.schema.js';
 import { UserRole } from '../../../config/constants.js';
@@ -11,7 +11,7 @@ const router = Router();
 router.get(
   '/sales',
   authenticate,
-  requireRoles(UserRole.ADMIN, UserRole.ACCOUNTANT, UserRole.SALES),
+  requireAction('reports.sales', UserRole.ADMIN, UserRole.ACCOUNTANT, UserRole.SALES),
   validateRequest({ query: reportQuerySchema }),
   ReportController.getSalesReport
 );
@@ -20,7 +20,7 @@ router.get(
 router.get(
   '/debt',
   authenticate,
-  requireRoles(UserRole.ADMIN, UserRole.ACCOUNTANT),
+  requireAction('reports.debt', UserRole.ADMIN, UserRole.ACCOUNTANT),
   validateRequest({ query: reportQuerySchema }),
   ReportController.getDebtReport
 );

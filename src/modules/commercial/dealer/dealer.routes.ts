@@ -6,13 +6,13 @@ import { AppError, NotFoundError } from '../../../middleware/error.middleware.js
 import { Router, type RequestHandler } from 'express';
 import { referenceRoutes } from './reference.routes.js';
 import prisma from '../../../config/prisma.js';
-import { authenticate, requireRoles } from '../../../middleware/auth.middleware.js';
+import { authenticate, requireAction, requireRoles } from '../../../middleware/auth.middleware.js';
 import { ForbiddenError } from '../../../middleware/error.middleware.js';
 import { DealerService } from './dealer.service.js';
 import { createDealerSchema, updateDealerSchema, dealerIdSchema, dealerQuerySchema } from './dealer.schema.js';
 
 const read = requireRoles('ADMIN', 'SALES', 'ACCOUNTANT', 'WAREHOUSE', 'DEALER');
-const edit = requireRoles('ADMIN', 'SALES');
+const edit = requireAction('dealers.write', 'ADMIN', 'SALES');
 const asyncRoute = (handler: RequestHandler): RequestHandler => (req, res, next) => {
   Promise.resolve().then(() => handler(req, res, next)).catch(next);
 };

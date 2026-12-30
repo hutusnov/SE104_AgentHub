@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, RotateCcw, Search } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
-import { can } from '@/auth/permissions';
+import { allowed } from '@/auth/permissions';
 import { Button } from '@/components/ui/Button';
 import { Card, PageHeader } from '@/components/ui/Card';
 import { DataTable, Pagination, type Column } from '@/components/ui/DataTable';
@@ -65,7 +65,7 @@ export default function DealersPage() {
         title="Đại lý"
         description="Tra cứu và tiếp nhận đại lý (BM1, BM4). Tiền nợ lấy từ sổ công nợ."
         actions={
-          can(user?.role, 'dealers.write') && (
+          allowed(user, 'dealers.write') && (
             <Button icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>
               Tiếp nhận đại lý
             </Button>

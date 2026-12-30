@@ -14,6 +14,7 @@ const SalesVouchersPage = lazy(() => import('@/features/vouchers/SalesVouchersPa
 const PaymentsPage = lazy(() => import('@/features/payments/PaymentsPage'));
 const InvoicesPage = lazy(() => import('@/features/payments/InvoicesPage'));
 const ReportsPage = lazy(() => import('@/features/reports/ReportsPage'));
+const StaffPage = lazy(() => import('@/features/auth/StaffPage'));
 const RulesPage = lazy(() => import('@/features/rules/RulesPage'));
 const DealerTiersPage = lazy(() => import('@/features/catalog/DealerTiersPage'));
 const CatalogProductsPage = lazy(() => import('@/features/catalog/CatalogProductsPage'));
@@ -49,9 +50,10 @@ export default function App() {
             <Route element={<RequireFeature feature="invoices" />}>
               <Route path="invoices" element={<InvoicesPage />} />
             </Route>
-            <Route element={<RequireFeature feature="reports.sales" />}>
+            <Route element={<RequireFeature feature="reports" />}>
               <Route path="reports" element={<ReportsPage />} />
             </Route>
+            <Route element={<RequireFeature feature="staff" />}><Route path="staff" element={<StaffPage />} /></Route>
             <Route element={<RequireFeature feature="rules" />}>
               <Route path="rules" element={<RulesPage />} />
             </Route>

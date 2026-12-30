@@ -21,7 +21,7 @@ describe('Finance dealer access boundaries', () => {
     for (const auth of [token, unlinked]) {
       expect((await request(app).get('/api/v1/dealers/overview').auth(auth, { type: 'bearer' })).status).toBe(403);
     }
-    const staff = generateToken({ id: 'staff', email: 'staff@example.com', fullName: 'Staff', role: 'ACCOUNTANT' });
+    const staff = generateToken(await prisma.user.findFirstOrThrow({ where: { role: 'ACCOUNTANT' } }));
     expect((await request(app).get('/api/v1/dealers/overview').auth(staff, { type: 'bearer' })).status).toBe(200);
   });
   it('allows own debt and ledger but denies another dealer and unlinked accounts', async () => {

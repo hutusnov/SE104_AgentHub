@@ -9,6 +9,13 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 };
 
 export type Feature =
+  | 'staff'
+  | 'reports'
+  | 'orders.write'
+  | 'orders.approve'
+  | 'purchase.write'
+  | 'shipments.dispatch'
+  | 'shipments.deliver'
   | 'dashboard'
   | 'dealers'
   | 'dealers.write'
@@ -27,6 +34,13 @@ export type Feature =
 
 /** Ma trận quyền giao diện — backend vẫn là nơi kiểm tra quyền thật sự. */
 const MATRIX: Record<Feature, UserRole[]> = {
+  staff: ['ADMIN'],
+  reports: ['ADMIN', 'SALES', 'ACCOUNTANT'],
+  'orders.write': ['ADMIN', 'SALES'],
+  'orders.approve': ['ADMIN', 'SALES'],
+  'purchase.write': ['ADMIN', 'WAREHOUSE'],
+  'shipments.dispatch': ['ADMIN', 'WAREHOUSE'],
+  'shipments.deliver': ['ADMIN', 'WAREHOUSE'],
   dashboard: ['ADMIN', 'SALES', 'WAREHOUSE', 'ACCOUNTANT'],
   dealers: ['ADMIN', 'SALES', 'WAREHOUSE', 'ACCOUNTANT'],
   'dealers.write': ['ADMIN', 'SALES'],
@@ -45,4 +59,16 @@ const MATRIX: Record<Feature, UserRole[]> = {
 };
 
 export const can = (role: UserRole | undefined, feature: Feature) => !!role && MATRIX[feature].includes(role);
+const customizable: Feature[] = [
+  'orders.write', 'orders.approve', 'purchase.write', 'purchase-receipts',
+  'shipments.dispatch', 'shipments.deliver', 'payments', 'payments.write',
+  'invoices', 'reports.sales', 'reports.debt', 'dealers.write',
+];
+
+export function allowed(user: { role: UserRole; permissions?: string[] | null } | null | undefined, feature: Feature): boolean {
+  if (feature === 'reports') return allowed(user, 'reports.sales') || allowed(user, 'reports.debt');
+  if (user?.permissions && customizable.includes(feature)) return user.permissions.includes(feature);
+  return can(user?.role, feature);
+}
+
 export const isInternalRole = (role: UserRole) => role !== 'DEALER';

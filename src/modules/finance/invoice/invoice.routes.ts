@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { InvoiceController } from './invoice.controller.js';
-import { authenticate, requireRoles } from '../../../middleware/auth.middleware.js';
+import { authenticate, requireAction } from '../../../middleware/auth.middleware.js';
 import { validateRequest } from '../../../middleware/validate.middleware.js';
 import { createInvoiceSchema, queryInvoiceSchema } from './invoice.schema.js';
 import { UserRole } from '../../../config/constants.js';
@@ -11,7 +11,7 @@ const router = Router();
 router.post(
   '/',
   authenticate,
-  requireRoles(UserRole.ADMIN, UserRole.ACCOUNTANT, UserRole.SALES),
+  requireAction('invoices.write', UserRole.ADMIN, UserRole.ACCOUNTANT, UserRole.SALES),
   validateRequest({ body: createInvoiceSchema }),
   InvoiceController.createInvoice
 );
@@ -20,6 +20,7 @@ router.post(
 router.get(
   '/',
   authenticate,
+  requireAction('invoices', 'ADMIN', 'DEALER', 'SALES', 'ACCOUNTANT', 'WAREHOUSE'),
   validateRequest({ query: queryInvoiceSchema }),
   InvoiceController.getInvoices
 );
@@ -28,6 +29,7 @@ router.get(
 router.get(
   '/:id',
   authenticate,
+  requireAction('invoices', 'ADMIN', 'DEALER', 'SALES', 'ACCOUNTANT', 'WAREHOUSE'),
   InvoiceController.getInvoiceById
 );
 

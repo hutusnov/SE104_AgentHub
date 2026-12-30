@@ -4,7 +4,7 @@ import {
   BarChart3, Boxes, ClipboardList, FileDown, FileUp, Layers, LayoutDashboard, LogOut, Menu, Moon, PackageSearch, Ruler, Settings2, Store, Sun, Tag, Wallet, X, FlaskConical,
 } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
-import { can, ROLE_LABELS, type Feature } from '@/auth/permissions';
+import { allowed, ROLE_LABELS, type Feature } from '@/auth/permissions';
 import { API_MODE } from '@/lib/api/client';
 import { useTheme } from '@/lib/use-theme';
 import { cn } from '@/lib/cn';
@@ -38,7 +38,7 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
     items: [
       { to: '/payments', label: 'Thu tiền & Công nợ', hint: 'Payments · BM5', icon: Wallet, feature: 'payments' },
       { to: '/invoices', label: 'Hóa đơn', hint: 'Invoices', icon: ClipboardList, feature: 'invoices' },
-      { to: '/reports', label: 'Báo cáo tháng', hint: 'Reports · BM6', icon: BarChart3, feature: 'reports.sales' },
+      { to: '/reports', label: 'Báo cáo tháng', hint: 'Reports · BM6', icon: BarChart3, feature: 'reports' },
     ],
   },
   {
@@ -52,6 +52,7 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
   {
     group: 'Hệ thống',
     items: [
+      { to: '/staff', label: 'Nhân viên & phân quyền', hint: 'Tài khoản nội bộ', icon: Store, feature: 'staff' },
       { to: '/rules', label: 'Quy định', hint: 'Rules · QĐ7', icon: Settings2, feature: 'rules' },
     ],
   },
@@ -72,7 +73,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </div>
       <nav className="flex-1 space-y-5 overflow-y-auto px-3 pb-4">
         {NAV.map((g) => {
-          const items = g.items.filter((i) => can(user?.role, i.feature));
+          const items = g.items.filter((i) => allowed(user, i.feature));
           if (!items.length) return null;
           return (
             <div key={g.group}>

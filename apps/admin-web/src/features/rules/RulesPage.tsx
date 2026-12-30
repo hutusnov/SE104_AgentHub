@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AlertTriangle, ArrowRight, History, Lock, Pencil } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
-import { can } from '@/auth/permissions';
+import { allowed } from '@/auth/permissions';
 import { Button } from '@/components/ui/Button';
 import { Badge, Card, CardHeader, Skeleton, PageHeader } from '@/components/ui/Card';
 import { Input, Textarea } from '@/components/ui/Fields';
@@ -95,7 +95,7 @@ export default function RulesPage() {
   const { user } = useAuth();
   const { data: rules, isLoading, error } = useRules();
   const [editing, setEditing] = useState<BusinessRule | null>(null);
-  const writable = can(user?.role, 'rules.write');
+  const writable = allowed(user, 'rules.write');
 
   return (
     <>

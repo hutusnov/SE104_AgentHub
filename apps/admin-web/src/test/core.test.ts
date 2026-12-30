@@ -1,11 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { can } from '@/auth/permissions';
+import { allowed, can } from '@/auth/permissions';
 import { dateInputToIso, formatVnd, parseMoney } from '@/lib/format';
 import { handleMock } from '@/mocks/mock-server';
 
 const login = (email: string) => (handleMock('POST', '/auth/login', {}, { email, password: 'password123' }, null).body as any).data.token as string;
 
 describe('permissions', () => {
+  it('applies individual grants and keeps admin controls restricted', () => {
+    const staff = { role: 'SALES' as const, permissions: ['payments.write', 'reports.debt', 'orders.write'] };
+    expect(allowed(staff, 'orders.write')).toBe(true);
+    expect(allowed(staff, 'orders.approve')).toBe(false);
+    expect(allowed(staff, 'payments.write')).toBe(true);
+    expect(allowed(staff, 'reports')).toBe(true);
+    expect(allowed(staff, 'reports.sales')).toBe(false);
+    expect(allowed(staff, 'staff')).toBe(false);
+    expect(allowed(staff, 'rules.write')).toBe(false);
+    expect(allowed({ role: 'ADMIN' }, 'staff')).toBe(true);
+  });
   it('chỉ Admin được sửa quy định', () => {
     expect(can('ADMIN', 'rules.write')).toBe(true);
     expect(can('SALES', 'rules.write')).toBe(false);

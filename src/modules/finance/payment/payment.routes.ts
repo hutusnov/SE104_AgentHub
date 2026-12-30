@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { PaymentController } from './payment.controller.js';
-import { authenticate, requireRoles } from '../../../middleware/auth.middleware.js';
+import { authenticate, requireAction } from '../../../middleware/auth.middleware.js';
 import { validateRequest } from '../../../middleware/validate.middleware.js';
 import { createPaymentSchema, queryPaymentSchema } from './payment.schema.js';
 import { UserRole } from '../../../config/constants.js';
@@ -11,7 +11,7 @@ const router = Router();
 router.post(
   '/',
   authenticate,
-  requireRoles(UserRole.ADMIN, UserRole.ACCOUNTANT),
+  requireAction('payments.write', UserRole.ADMIN, UserRole.ACCOUNTANT),
   validateRequest({ body: createPaymentSchema }),
   PaymentController.createPayment
 );
@@ -20,6 +20,7 @@ router.post(
 router.get(
   '/',
   authenticate,
+  requireAction('payments', 'ADMIN', 'DEALER', 'SALES', 'ACCOUNTANT', 'WAREHOUSE'),
   validateRequest({ query: queryPaymentSchema }),
   PaymentController.getPayments
 );
@@ -28,6 +29,7 @@ router.get(
 router.get(
   '/:id',
   authenticate,
+  requireAction('payments', 'ADMIN', 'DEALER', 'SALES', 'ACCOUNTANT', 'WAREHOUSE'),
   PaymentController.getPaymentById
 );
 
